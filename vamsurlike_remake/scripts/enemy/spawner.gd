@@ -60,7 +60,7 @@ func stop_timers() -> void:
 
 
 func current_interval() -> float:
-	var steps := floor(_elapsed / RAMP_EVERY)
+	var steps := int(floor(_elapsed / RAMP_EVERY))
 	return maxf(MIN_INTERVAL, BASE_INTERVAL * pow(RAMP_FACTOR, steps))
 
 
