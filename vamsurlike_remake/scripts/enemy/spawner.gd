@@ -152,9 +152,10 @@ func _instantiate(enemy_data: EnemyData, position: Vector2) -> Node:
 		return null
 	enemy.enemy_data = enemy_data
 	enemy.global_position = position
-	var container := get_tree().current_scene
-	if container == null:
-		container = get_parent() if get_parent() != null else get_tree().root
+	# Anchor to the Spawner's own parent (the combat scene root) instead of
+	# trusting current_scene: during scene setup it can be stale or null, which
+	# would drop enemies into a dying/wrong parent and make them vanish instantly.
+	var container := get_parent() if get_parent() != null else get_tree().root
 	container.add_child(enemy)
 	return enemy
 
