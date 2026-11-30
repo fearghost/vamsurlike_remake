@@ -6,7 +6,7 @@ extends Resource
 ## (scripts/player/character_body.gd), never hardcoded there.
 
 @export var character_id: String = "female_knight"
-@export var display_name: String = "White Knight"
+@export var display_name: String = "Unnamed Fighter"
 @export var gender: String = "female"  # "female" | "male"
 
 # Visual palette (quarter-view body)

@@ -32,6 +32,7 @@ var last_contact_hit_time: float = -999.0
 const CONTACT_HIT_COOLDOWN: float = 0.8
 # Distance at which contact damage triggers — sum of enemy (16px) and player (18px) radii.
 const CONTACT_RADIUS: float = 34.0
+var contact_radius: float = CONTACT_RADIUS
 
 signal died
 
@@ -55,6 +56,24 @@ func _ready() -> void:
 		current_pattern = enemy_data.ai_pattern
 		move_speed = enemy_data.speed
 
+	# Per-pattern size / hitbox / contact range — the boss is a giant mechanical suit,
+	# the knight carries shield and sword (bigger than a normal soldier), the mage slightly smaller.
+	var size_scale := 1.0
+	var hitbox_radius := 16.0
+	match current_pattern:
+		"knight":
+			size_scale = 1.25
+			hitbox_radius = 20.0
+			contact_radius = 42.0
+		"mage":
+			size_scale = 1.05
+			hitbox_radius = 17.0
+			contact_radius = 36.0
+		"boss":
+			size_scale = 2.35
+			hitbox_radius = 38.0
+			contact_radius = 62.0
+
 	# NOTE: projectile scene is loaded lazily in _fire_projectile() — a compile-
 	# time preload here creates a circular dependency (projectile.tscn ->
 	# projectile.gd -> EnemyAI class -> enemy_ai.gd -> projectile.tscn) that
@@ -65,64 +84,122 @@ func _ready() -> void:
 	# viewed from above at an angle. The armor is always black; only the helmet
 	# plume stays pattern-coded so enemy types remain distinguishable at a glance.
 	if find_child("Sprite") == null:
-		var base := Color(1.0, 0.3, 0.3)   # chase red (default) — used for the plume only
-		match current_pattern:
-			"ranged":
-				base = Color(0.8, 0.4, 0.8)  # purple for ranged
-			"charge":
-				base = Color(0.8, 0.2, 0.2)  # dark red for charge
-
 		var body := Node2D.new()
 		body.name = "Sprite"
+		body.scale = Vector2(size_scale, size_scale)
 
-		# Ground shadow — light from upper-left, so the shadow falls lower-right and peeks out below the base
-		var shadow := Polygon2D.new()
-		shadow.polygon = _ellipse_polygon(15.0, 6.0)
-		shadow.color = Color(0, 0, 0, 0.30)
-		shadow.position = Vector2(4, 9)
-		body.add_child(shadow)
+		if current_pattern == "boss":
+			# Boss — blood-red giant mechanical suit holding a red lance (custom drawing path)
+			_build_boss(body)
+		else:
+			var base := Color(1.0, 0.3, 0.3)   # chase red (default) — used for the plume only
+			match current_pattern:
+				"ranged":
+					base = Color(0.8, 0.4, 0.8)  # purple for ranged
+				"charge":
+					base = Color(0.8, 0.2, 0.2)  # dark red for charge
+				"knight":
+					base = Color(0.75, 0.78, 0.85)  # steel gray for the shieldbearer
+				"mage":
+					base = Color(0.65, 0.35, 0.95)  # violet for the hexweaver
 
-		# Boots — two small near-black feet peeking below the tunic
-		for side in [-1, 1]:
-			var leg := Polygon2D.new()
-			leg.polygon = _ellipse_polygon(3.5, 4.5)
-			leg.color = Color(0.08, 0.08, 0.10)   # near-black boots
-			leg.position = Vector2(side * 5.0, 6.0)
-			body.add_child(leg)
+			# Ground shadow — light from upper-left, so the shadow falls lower-right and peeks out below the base
+			var shadow := Polygon2D.new()
+			shadow.polygon = _ellipse_polygon(15.0, 6.0)
+			shadow.color = Color(0, 0, 0, 0.30)
+			shadow.position = Vector2(4, 9)
+			body.add_child(shadow)
 
-		# Tunic — slightly flattened ellipse reads as viewed from above at an angle; black armor
-		var circle := Polygon2D.new()
-		circle.polygon = _ellipse_polygon(13.0, 10.5)
-		circle.color = Color(0.11, 0.12, 0.15, 1)   # black armor body
-		circle.position = Vector2(0, -3)
-		body.add_child(circle)
+			if current_pattern == "mage":
+				# Hexweaver — hooded robed figure instead of the black soldier
+				var robe := Polygon2D.new()
+				robe.polygon = PackedVector2Array([
+					Vector2(-11.0, 8.0), Vector2(11.0, 8.0), Vector2(7.5, -6.0),
+					Vector2(-7.5, -6.0),
+				])
+				robe.color = Color(0.24, 0.12, 0.36, 1)   # deep violet robe
+				body.add_child(robe)
+				var chest := Polygon2D.new()
+				chest.polygon = _ellipse_polygon(9.0, 7.5)
+				chest.color = Color(0.32, 0.18, 0.46, 1)   # slightly lighter violet chest
+				chest.position = Vector2(0, -3)
+				body.add_child(chest)
+				var hi := Polygon2D.new()
+				hi.polygon = _ellipse_polygon(4.5, 3.5)
+				hi.color = Color(0.48, 0.30, 0.62, 1)   # violet sheen
+				hi.position = Vector2(-3.0, -6.5)
+				body.add_child(hi)
+				var hood := Polygon2D.new()
+				hood.polygon = _ellipse_polygon(6.0, 6.5)
+				hood.color = Color(0.20, 0.10, 0.30, 1)   # dark violet hood
+				hood.position = Vector2(0, -13.5)
+				body.add_child(hood)
+				var face := Polygon2D.new()
+				face.polygon = _ellipse_polygon(3.0, 2.6)
+				face.color = Color(0.05, 0.03, 0.08, 1)   # shadowed face under the hood
+				face.position = Vector2(0, -13.0)
+				body.add_child(face)
+				var eye := Polygon2D.new()
+				eye.polygon = PackedVector2Array([Vector2(-1.6, -13.4), Vector2(1.6, -13.4), Vector2(0.8, -12.3), Vector2(-0.8, -12.3)])
+				eye.color = Color(0.85, 0.45, 1.00, 1)   # glowing violet eye slit
+				body.add_child(eye)
+			else:
+				# Boots — two small near-black feet peeking below the tunic
+				for side in [-1, 1]:
+					var leg := Polygon2D.new()
+					leg.polygon = _ellipse_polygon(3.5, 4.5)
+					leg.color = Color(0.08, 0.08, 0.10)   # near-black boots
+					leg.position = Vector2(side * 5.0, 6.0)
+					body.add_child(leg)
 
-		# Highlight — upper-left light source (subtle steel sheen on the black armor)
-		var hi := Polygon2D.new()
-		hi.polygon = _ellipse_polygon(6.0, 4.5)
-		hi.color = Color(0.30, 0.32, 0.38, 1)   # dark steel sheen
-		hi.position = Vector2(-4.0, -7.0)
-		body.add_child(hi)
+				# Tunic — slightly flattened ellipse reads as viewed from above at an angle; black armor
+				var circle := Polygon2D.new()
+				circle.polygon = _ellipse_polygon(13.0, 10.5)
+				if current_pattern == "knight":
+					circle.color = Color(0.36, 0.38, 0.44, 1)   # steel-gray armored body (shieldbearer)
+				else:
+					circle.color = Color(0.11, 0.12, 0.15, 1)   # black armor body
+				circle.position = Vector2(0, -3)
+				body.add_child(circle)
 
-		# Helmet — blackened iron circle with a small pattern-colored plume on top
-		var helmet := Polygon2D.new()
-		helmet.polygon = _ellipse_polygon(6.5, 6.0)
-		helmet.color = Color(0.16, 0.17, 0.20, 1)   # blackened iron helmet
-		helmet.position = Vector2(0, -13.5)
-		body.add_child(helmet)
-		var helmet_hi := Polygon2D.new()
-		helmet_hi.polygon = _ellipse_polygon(3.0, 2.4)
-		helmet_hi.color = Color(0.42, 0.44, 0.50, 1)   # steel rim highlight
-		helmet_hi.position = Vector2(-1.8, -15.5)
-		body.add_child(helmet_hi)
-		var plume := Polygon2D.new()
-		plume.polygon = PackedVector2Array([Vector2(-1.8, -18.5), Vector2(3.4, -18.5), Vector2(0.6, -24.5)])
-		plume.color = base
-		body.add_child(plume)
+				# Highlight — upper-left light source (subtle steel sheen on the black armor)
+				var hi := Polygon2D.new()
+				hi.polygon = _ellipse_polygon(6.0, 4.5)
+				if current_pattern == "knight":
+					hi.color = Color(0.55, 0.58, 0.65, 1)   # bright steel sheen on the shieldbearer
+				else:
+					hi.color = Color(0.30, 0.32, 0.38, 1)   # dark steel sheen
+				hi.position = Vector2(-4.0, -7.0)
+				body.add_child(hi)
 
-		# Weapon on the right side — spear for chase/charge, bow for ranged
+				# Helmet — blackened iron circle with a small pattern-colored plume on top
+				var helmet := Polygon2D.new()
+				helmet.polygon = _ellipse_polygon(6.5, 6.0)
+				if current_pattern == "knight":
+					helmet.color = Color(0.42, 0.44, 0.50, 1)   # steel helmet for the shieldbearer
+				else:
+					helmet.color = Color(0.16, 0.17, 0.20, 1)   # blackened iron helmet
+				helmet.position = Vector2(0, -13.5)
+				body.add_child(helmet)
+				var helmet_hi := Polygon2D.new()
+				helmet_hi.polygon = _ellipse_polygon(3.0, 2.4)
+				helmet_hi.color = Color(0.55, 0.57, 0.63, 1)   # steel rim highlight
+				helmet_hi.position = Vector2(-1.8, -15.5)
+				body.add_child(helmet_hi)
+				var plume := Polygon2D.new()
+				plume.polygon = PackedVector2Array([Vector2(-1.8, -18.5), Vector2(3.4, -18.5), Vector2(0.6, -24.5)])
+				plume.color = base
+				body.add_child(plume)
+
+		# Weapon on the right side — spear for chase/charge, bow for ranged, staff for mage, shield+sword for knight, red lance for boss
 		if current_pattern == "ranged":
 			_build_bow(body)
+		elif current_pattern == "mage":
+			_build_staff(body)
+		elif current_pattern == "knight":
+			_build_shield_sword(body)
+		elif current_pattern == "boss":
+			pass  # lance drawn inside _build_boss()
 		else:
 			_build_spear(body)
 
@@ -132,7 +209,7 @@ func _ready() -> void:
 	if not _has_collision_shape():
 		var collision := CollisionShape2D.new()
 		var shape := CircleShape2D.new()
-		shape.radius = 16.0
+		shape.radius = hitbox_radius
 		collision.shape = shape
 		add_child(collision)
 
@@ -151,9 +228,9 @@ func _physics_process(delta: float) -> void:
 		return
 
 	match current_pattern:
-		"chase":
+		"chase", "knight", "boss":
 			_ai_chase(delta)
-		"ranged":
+		"ranged", "mage":
 			_ai_ranged(delta)
 		"charge":
 			_ai_charge(delta)
@@ -339,7 +416,7 @@ func _check_contact_damage() -> void:
 	if not is_alive or player_ref == null:
 		return
 	var distance := global_position.distance_to(player_ref.global_position)
-	if distance > CONTACT_RADIUS:
+	if distance > contact_radius:
 		return
 	# Cooldown so one enemy can't re-trigger every frame while in contact.
 	var now := Time.get_ticks_msec() / 1000.0
@@ -355,6 +432,164 @@ func _check_contact_damage() -> void:
 	if enemy_data != null:
 		damage = enemy_data.attack
 	stats.take_damage(damage)
+
+
+func _build_staff(body: Node2D) -> void:
+	# Hexweaver staff — a dark rod with a glowing violet orb on top (ranged mage).
+	var weapon := Node2D.new()
+	weapon.position = Vector2(11, -6)
+	body.add_child(weapon)
+
+	var shaft := Line2D.new()
+	shaft.points = PackedVector2Array([Vector2(0, 10), Vector2(0, -14)])
+	shaft.width = 3.5
+	shaft.default_color = Color(0.22, 0.13, 0.30)   # dark violet rod
+	weapon.add_child(shaft)
+
+	var orb := Polygon2D.new()
+	orb.polygon = _ellipse_polygon(4.5, 4.5)
+	orb.color = Color(0.85, 0.45, 1.00, 1)   # glowing violet orb
+	orb.position = Vector2(0, -16)
+	weapon.add_child(orb)
+	var glow := Polygon2D.new()
+	glow.polygon = _ellipse_polygon(7.5, 7.5)
+	glow.color = Color(0.55, 0.25, 0.85, 0.35)   # soft violet glow halo
+	glow.position = Vector2(0, -16)
+	weapon.add_child(glow)
+	# Orb drawn last so it sits on top of its own halo
+	weapon.move_child(orb, weapon.get_child_count() - 1)
+
+
+func _build_shield_sword(body: Node2D) -> void:
+	# Shieldbearer — round steel shield on the left arm + a short blade on the right (melee tank).
+	var weapon := Node2D.new()
+	weapon.position = Vector2(11, -6)
+	body.add_child(weapon)
+	# Sword — steel blade with dark guard and pommel, angled slightly forward
+	var blade := Polygon2D.new()
+	blade.polygon = PackedVector2Array([Vector2(-1.8, -12), Vector2(1.8, -12), Vector2(0.9, 4), Vector2(-0.9, 4)])
+	blade.color = Color(0.78, 0.80, 0.86, 1)   # steel blade
+	weapon.add_child(blade)
+	var guard := Polygon2D.new()
+	guard.polygon = PackedVector2Array([Vector2(-4.5, 3.5), Vector2(4.5, 3.5), Vector2(3.0, 6.5), Vector2(-3.0, 6.5)])
+	guard.color = Color(0.30, 0.24, 0.18, 1)   # dark wood/bronze guard
+	weapon.add_child(guard)
+	var grip := Line2D.new()
+	grip.points = PackedVector2Array([Vector2(0, 6.5), Vector2(0, 11)])
+	grip.width = 3.5
+	grip.default_color = Color(0.22, 0.16, 0.12)   # dark grip
+	weapon.add_child(grip)
+
+	var shield := Node2D.new()
+	shield.position = Vector2(-13, -4)
+	body.add_child(shield)
+	var rim := Polygon2D.new()
+	rim.polygon = _ellipse_polygon(8.5, 9.0)
+	rim.color = Color(0.24, 0.25, 0.30, 1)   # dark steel rim
+	shield.add_child(rim)
+	var face := Polygon2D.new()
+	face.polygon = _ellipse_polygon(6.5, 7.0)
+	face.color = Color(0.48, 0.50, 0.56, 1)   # steel shield face
+	shield.add_child(face)
+	var boss := Polygon2D.new()
+	boss.polygon = _ellipse_polygon(2.6, 2.8)
+	boss.color = Color(0.70, 0.72, 0.78, 1)   # bright steel center stud
+	shield.add_child(boss)
+
+
+func _build_boss(body: Node2D) -> void:
+	# Blood-red giant mechanical suit holding a red lance — the stage boss.
+	var shadow := Polygon2D.new()
+	shadow.polygon = _ellipse_polygon(19.0, 7.5)
+	shadow.color = Color(0, 0, 0, 0.34)
+	shadow.position = Vector2(4, 11)
+	body.add_child(shadow)
+
+	# Legs — armored mechanical feet peeking below the suit
+	for side in [-1, 1]:
+		var leg := Polygon2D.new()
+		leg.polygon = _ellipse_polygon(5.0, 6.5)
+		leg.color = Color(0.16, 0.05, 0.06, 1)   # near-black armored boots
+		leg.position = Vector2(side * 7.0, 8.0)
+		body.add_child(leg)
+
+	# Torso — layered blood-red mechanical plates (wide flattened ellipse reads as viewed from above at an angle)
+	var torso := Polygon2D.new()
+	torso.polygon = _ellipse_polygon(17.0, 13.5)
+	torso.color = Color(0.46, 0.07, 0.09, 1)   # blood-red armored body
+	torso.position = Vector2(0, -3)
+	body.add_child(torso)
+	# Steel rim highlight — upper-left light source
+	var hi := Polygon2D.new()
+	hi.polygon = _ellipse_polygon(8.5, 6.5)
+	hi.color = Color(0.62, 0.14, 0.15, 1)   # brighter red sheen on the upper-left plate
+	hi.position = Vector2(-4.5, -7.5)
+	body.add_child(hi)
+	# Rivets around the lower rim — mechanical detailing
+	for i in range(6):
+		var a := lerpf(0.35, PI - 0.35, float(i) / 5.0)
+		var rx := cos(a) * 13.5
+		var ry := sin(a) * 10.5 + (-3.0)
+		var rivet := Polygon2D.new()
+		rivet.polygon = _ellipse_polygon(1.4, 1.4)
+		rivet.color = Color(0.85, 0.55, 0.20, 1)   # brass rivets
+		rivet.position = Vector2(rx, ry)
+		body.add_child(rivet)
+
+	# Shoulders — two heavy pauldrons on either side of the neck
+	for side in [-1, 1]:
+		var shoulder := Polygon2D.new()
+		shoulder.polygon = _ellipse_polygon(5.5, 4.5)
+		shoulder.color = Color(0.30, 0.06, 0.07, 1)   # dark red pauldron
+		shoulder.position = Vector2(side * 13.5, -9.5)
+		body.add_child(shoulder)
+		var shoulder_hi := Polygon2D.new()
+		shoulder_hi.polygon = _ellipse_polygon(2.4, 1.8)
+		shoulder_hi.color = Color(0.55, 0.16, 0.17, 1)   # red sheen on the pauldron rim
+		shoulder_hi.position = Vector2(side * 13.5 - 1.5, -11.0)
+		body.add_child(shoulder_hi)
+
+	# Head — angular mechanical helmet with a glowing red eye slit
+	var head := Polygon2D.new()
+	head.polygon = PackedVector2Array([Vector2(-6.5, -14.0), Vector2(6.5, -14.0), Vector2(4.5, -20.5), Vector2(-4.5, -20.5)])
+	head.color = Color(0.22, 0.05, 0.06, 1)   # dark mechanical helmet shell
+	body.add_child(head)
+	var eye := Polygon2D.new()
+	eye.polygon = PackedVector2Array([Vector2(-4.5, -17.6), Vector2(4.5, -17.6), Vector2(3.0, -16.1), Vector2(-3.0, -16.1)])
+	eye.color = Color(1.00, 0.22, 0.14, 1)   # glowing red eye slit
+	body.add_child(eye)
+
+	# Chest core — the suit's power heart: a bright red glowing vent on the chest
+	var core := Polygon2D.new()
+	core.polygon = _ellipse_polygon(3.6, 4.5)
+	core.color = Color(1.00, 0.18, 0.12, 1)   # glowing red chest core
+	core.position = Vector2(0, -4.5)
+	body.add_child(core)
+	var core_glow := Polygon2D.new()
+	core_glow.polygon = _ellipse_polygon(6.0, 7.0)
+	core_glow.color = Color(1.00, 0.22, 0.14, 0.30)   # soft red halo around the core
+	core_glow.position = Vector2(0, -4.5)
+	body.add_child(core_glow)
+	body.move_child(core, body.get_child_count() - 1)
+
+	# Red lance held to the right side — long shaft with a bright red tip (polearm)
+	var weapon := Node2D.new()
+	weapon.position = Vector2(15, -8)
+	body.add_child(weapon)
+	var shaft := Line2D.new()
+	shaft.points = PackedVector2Array([Vector2(0, 16), Vector2(0, -26)])
+	shaft.width = 4.5
+	shaft.default_color = Color(0.28, 0.08, 0.09, 1)   # dark red shaft
+	weapon.add_child(shaft)
+	var tip := Polygon2D.new()
+	tip.polygon = PackedVector2Array([Vector2(-3.6, -26), Vector2(3.6, -26), Vector2(0, -38)])
+	tip.color = Color(1.00, 0.20, 0.14, 1)   # bright red lance tip
+	weapon.add_child(tip)
+	var tip_glow := Polygon2D.new()
+	tip_glow.polygon = PackedVector2Array([Vector2(-5.4, -26), Vector2(5.4, -26), Vector2(0, -40)])
+	tip_glow.color = Color(1.00, 0.25, 0.16, 0.35)   # soft red glow around the tip
+	weapon.add_child(tip_glow)
+	weapon.move_child(tip, weapon.get_child_count() - 1)
 
 
 func _find_player() -> Node2D:

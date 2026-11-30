@@ -15,6 +15,9 @@ extends Area2D
 ## firing code — reset on every launch so a recycled/pooled instance never
 ## inherits a stale range from a previous owner.
 @export var max_range: float = 0.0
+## Color of the player-shot shockwave — set by the firing code to match the
+## selected character basic color (armor). Ignored for enemy arrow shots.
+@export var source_color: Color = Color(0.85, 0.72, 1.00, 1)
 
 var velocity: Vector2 = Vector2.ZERO
 
@@ -50,7 +53,7 @@ func _ready() -> void:
 ## source_type. Called after source_type changes — pooled projectiles are reused,
 ## and _ready only runs on first tree entry, so both must be re-applied every acquire.
 func apply_source_style() -> void:
-	# The scene's legacy ColorRect is replaced by a vector-drawn visual per source type.
+	# The scene legacy ColorRect is replaced by a vector-drawn visual per source type.
 	var legacy := find_child("Sprite")
 	if legacy != null:
 		legacy.visible = false
@@ -72,45 +75,50 @@ func apply_source_style() -> void:
 		child.free()
 
 	if source_type == "player":
-		_build_dark_magic(visual)
+		_build_shockwave(visual)
 	else:
 		_build_arrow(visual)
 
 
-## Dark magic (검기) profile (pointing +X): a shadow-energy comet — soft violet halo,
-## dark teardrop body with a bright violet-white core trailing behind the head.
-func _build_dark_magic(parent: Node2D) -> void:
-	# Soft outer glow — large translucent ellipse reads as an energy aura
-	var glow := Polygon2D.new()
-	glow.polygon = PackedVector2Array([
-		Vector2(14, 0), Vector2(8, -6.5), Vector2(-10, -5.0), Vector2(-12, 0),
-		Vector2(-10, 5.0), Vector2(8, 6.5),
-	])
-	glow.color = Color(0.35, 0.12, 0.55, 0.30)   # translucent violet aura
-	parent.add_child(glow)
-	# Dark teardrop body — head at +X tapering to a tail behind it
+## Sets the shockwave color (character basic color) and re-applies the visual.
+func set_color(c: Color) -> void:
+	source_color = c
+	apply_source_style()
+
+
+## Sword-swing shockwave profile (pointing +X): an expanding crescent of energy —
+## nested arc bands ahead of the tip, like a sonic wave from a blade swing.
+## Colored with source_color (the character basic color); enemy shots use _build_arrow instead.
+func _arc_band(center: Vector2, r_out: float, r_in: float, spread: float, segments: int = 14) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in range(segments + 1):
+		var a := lerpf(-spread, spread, float(i) / float(segments))
+		pts.append(center + Vector2(cos(a) * r_out, sin(a) * r_out))
+	for i in range(segments, -1, -1):
+		var a := lerpf(-spread, spread, float(i) / float(segments))
+		pts.append(center + Vector2(cos(a) * r_in, sin(a) * r_in))
+	return pts
+
+
+func _build_shockwave(parent: Node2D) -> void:
+	var c := source_color
+	# Center the crescent slightly behind the projectile origin so it opens toward
+	# travel direction (+X after rotation) — like a wavefront sweeping ahead.
+	var center := Vector2(-4.0, 0.0)
+	# Outer halo — large translucent arc reads as the energy aura of the wavefront
 	var outer := Polygon2D.new()
-	outer.polygon = PackedVector2Array([
-		Vector2(16, 0), Vector2(5, -4.8), Vector2(-11, -3.6), Vector2(-14, 0),
-		Vector2(-11, 3.6), Vector2(5, 4.8),
-	])
-	outer.color = Color(0.20, 0.07, 0.36, 1)   # deep shadow violet body
+	outer.polygon = _arc_band(center, 22.0, 15.5, 1.25)
+	outer.color = Color(c.r, c.g, c.b, 0.28)   # translucent aura of the wavefront
 	parent.add_child(outer)
-	# Mid layer — brighter inner teardrop for depth
+	# Mid band — the main body of the wavefront in the character basic color
 	var mid := Polygon2D.new()
-	mid.polygon = PackedVector2Array([
-		Vector2(11, 0), Vector2(4, -3.1), Vector2(-8, -2.2), Vector2(-9.5, 0),
-		Vector2(-8, 2.2), Vector2(4, 3.1),
-	])
-	mid.color = Color(0.48, 0.20, 0.72, 1)   # violet mid layer
+	mid.polygon = _arc_band(center, 18.5, 11.0, 1.05)
+	mid.color = Color(c.r, c.g, c.b, 0.95)
 	parent.add_child(mid)
-	# Core — bright white-violet hot center near the head
+	# Hot core — near-white inner band for the bright center of the wavefront
 	var core := Polygon2D.new()
-	core.polygon = PackedVector2Array([
-		Vector2(8, 0), Vector2(3, -1.9), Vector2(-4, -1.5), Vector2(-4.6, 0),
-		Vector2(-4, 1.5), Vector2(3, 1.9),
-	])
-	core.color = Color(0.88, 0.72, 1.00, 1)   # bright violet-white core
+	core.polygon = _arc_band(center, 15.5, 12.0, 0.95)
+	core.color = c.lightened(0.55)
 	parent.add_child(core)
 
 
@@ -143,7 +151,7 @@ func _build_arrow(parent: Node2D) -> void:
 
 
 ## _physics_process (not _process) so bullet speed is constant regardless of
-## the device's render frame rate.
+## the device render frame rate.
 func _physics_process(delta: float) -> void:
 	var step := velocity * delta
 	position += step

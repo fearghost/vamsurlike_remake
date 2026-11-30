@@ -1,80 +1,183 @@
 class_name Spawner
 extends Node2D
 
-
-@export var wave_data: Array[Dictionary] = []
-var current_wave: int = 0
-var is_waving_active: bool = false
-var _enemies_alive: int = 0
-
-var spawn_timer: Timer
-var wave_delay_timer: Timer
 signal all_waves_cleared
+
+# Continuous spawning — the interval shrinks over time so more enemies appear as the stage progresses.
+const BASE_INTERVAL := 3.0     # seconds between enemy spawns at stage start
+const MIN_INTERVAL := 0.7      # fastest possible interval (floor)
+const RAMP_EVERY := 15.0       # every N seconds of elapsed time, the interval shrinks one step
+const RAMP_FACTOR := 0.88      # multiply by this each ramp step
+const BOSS_LEVEL := 49         # boss appears when the player reaches this level
+
+# Level thresholds for stronger enemy types (player-level gate).
+const CHARGE_MIN_LEVEL := 5    # charger — fast rush attacker
+const KNIGHT_MIN_LEVEL := 10   # shieldbearer — slow, high defense, heavy hits
+const MAGE_MIN_LEVEL := 20     # hexweaver — ranged magic damage
+
+var is_waving_active: bool = false
+var _elapsed: float = 0.0
+var _boss_spawned: bool = false
+var spawn_timer: Timer
 
 
 func _ready() -> void:
-	# Timer for staggered enemy spawning within a wave
 	spawn_timer = Timer.new()
-	spawn_timer.wait_time = 1.0
+	spawn_timer.wait_time = BASE_INTERVAL
 	spawn_timer.autostart = false
 	spawn_timer.one_shot = true
 	spawn_timer.timeout.connect(_on_spawn_timer_timeout)
 	add_child(spawn_timer)
 
-	# Timer for delay between waves
-	wave_delay_timer = Timer.new()
-	wave_delay_timer.wait_time = 2.0
-	wave_delay_timer.autostart = false
-	wave_delay_timer.one_shot = true
-	wave_delay_timer.timeout.connect(_on_wave_delay_timeout)
-	add_child(wave_delay_timer)
+
+func _process(delta: float) -> void:
+	if is_waving_active and not _boss_spawned:
+		_elapsed += delta
 
 
-func start_wave(wave_index: int) -> void:
-	if wave_index >= wave_data.size():
-		all_waves_cleared.emit()
-		return
+# Kept for compatibility with combat_demo.gd (start_wave(0)) — the stage now runs
+# continuous spawning instead of discrete waves, so any index is ignored.
+func start_wave(_wave_index: int = 0) -> void:
+	start()
 
-	current_wave = wave_index
-	var wave := wave_data[wave_index]
-	# Scene files may serialize the enemy list as PackedStringArray, which has
-	# no pop_front() — normalize to a plain (mutable) Array.
-	if wave["enemies"] is PackedStringArray:
-		wave["enemies"] = Array(wave["enemies"])
-	_enemies_alive = wave["enemies"].size()
+
+func start() -> void:
 	is_waving_active = true
-
-	_spawn_next_enemy(wave)
-
-	# Start the spawn timer for subsequent enemies in this wave
-	if not wave["enemies"].is_empty():
-		var spawn_interval := wave.get("spawn_interval", 1.0) as float
-		spawn_timer.wait_time = spawn_interval
+	_elapsed = 0.0
+	_boss_spawned = false
+	# First enemy appears immediately so the stage starts with pressure.
+	request_next_spawn()
+	if not _boss_spawned:
+		spawn_timer.wait_time = current_interval()
 		spawn_timer.start()
 
 
-func _spawn_next_enemy(wave: Dictionary) -> void:
-	if not is_waving_active or wave["enemies"].is_empty():
-		# No more enemies to spawn in this wave — wait for remaining to die
+func stop_timers() -> void:
+	# Stop the spawn timer without disabling continuous spawning — used by tests to make
+	# a manual request deterministic (the caller drives request_next_spawn directly).
+	if spawn_timer != null:
+		spawn_timer.stop()
+
+
+func current_interval() -> float:
+	var steps := floor(_elapsed / RAMP_EVERY)
+	return maxf(MIN_INTERVAL, BASE_INTERVAL * pow(RAMP_FACTOR, steps))
+
+
+# Picks the next enemy to spawn. Level gates decide which stronger types are available;
+# at BOSS_LEVEL (or higher) the boss is spawned instead and normal spawning stops.
+func request_next_spawn() -> void:
+	if not is_waving_active or _boss_spawned:
 		return
+	var level := _player_level()
+	if level >= BOSS_LEVEL:
+		_spawn_boss(level)
+		return
+	_spawn_one(level)
 
-	var enemy_entry := wave["enemies"].pop_front() as String
-	var spawn_position := _get_random_spawn_position()
 
-	# Load enemy data from resources
-	var enemy_data_resource := _load_enemy_by_id(enemy_entry)
+func _on_spawn_timer_timeout() -> void:
+	request_next_spawn()
+	if is_waving_active and not _boss_spawned:
+		spawn_timer.wait_time = current_interval()
+		spawn_timer.start()
 
-	spawn_enemy(enemy_data_resource, spawn_position)
+
+func _player_level() -> int:
+	var tree := get_tree()
+	if tree == null:
+		return 1
+	for node in tree.get_nodes_in_group("player"):
+		var stats := _find_stats(node)
+		if stats != null and "level" in stats:
+			return int(stats.level)
+	return 1
+
+
+func _find_stats(player: Node) -> Node:
+	var direct := player.get_node_or_null("PlayerStats")
+	if direct != null:
+		return direct
+	for child in player.get_children():
+		if child is PlayerStats:
+			return child
+	return null
+
+
+func _pick_enemy_id(level: int) -> String:
+	var pool := ["chase_01", "ranged_01"]
+	if level >= CHARGE_MIN_LEVEL:
+		pool.append("charge_01")
+	if level >= KNIGHT_MIN_LEVEL:
+		pool.append("knight_01")
+	if level >= MAGE_MIN_LEVEL:
+		pool.append("mage_01")
+	return pool[randi() % pool.size()]
+
+
+func _spawn_one(level: int) -> void:
+	var data := _load_enemy_by_id(_pick_enemy_id(level))
+	if data == null:
+		return
+	_instantiate(data, _get_random_spawn_position())
+
+
+func _spawn_boss(level: int) -> void:
+	var data := _load_enemy_by_id("boss_01")
+	if data == null:
+		printerr("Spawner: boss_01 not found — falling back to normal spawning")
+		_spawn_one(level)
+		return
+	_boss_spawned = true
+	# Normal spawns stop once the boss is on stage.
+	if spawn_timer != null:
+		spawn_timer.stop()
+	var enemy := _instantiate(data, _get_random_spawn_position())
+	if enemy == null:
+		return
+	# Boss death ends the stage — remaining normal enemies are cleared with it by the scene.
+	enemy.died.connect(func() -> void:
+		is_waving_active = false
+		all_waves_cleared.emit())
+
+
+func _instantiate(enemy_data: EnemyData, position: Vector2) -> Node:
+	var enemy_scene := load("res://scenes/game/enemy_ai.tscn") as PackedScene
+	if enemy_scene == null:
+		printerr("Spawner: Failed to load enemy scene at res://scenes/game/enemy_ai.tscn")
+		return null
+	var enemy := enemy_scene.instantiate() as EnemyAI
+	if enemy == null:
+		printerr("Spawner: Failed to instantiate enemy")
+		return null
+	enemy.enemy_data = enemy_data
+	enemy.global_position = position
+	var container := get_tree().current_scene
+	if container == null:
+		container = get_parent() if get_parent() != null else get_tree().root
+	container.add_child(enemy)
+	return enemy
+
+
+func spawn_enemy(enemy_data: EnemyData, position: Vector2) -> void:
+	# Public API kept for compatibility — instantiates and returns the enemy (or null on failure).
+	_instantiate(enemy_data, position)
 
 
 func _load_enemy_by_id(enemy_id: String) -> EnemyData:
-	# Search for the EnemyData resource by enemy_id
-	for file in ["chase_01", "ranged_01", "charge_01"]:
-		var path := "res://data/enemies/%s.tres" % file
-		var res := load(path) as EnemyData
-		if res != null and res.enemy_id == enemy_id:
-			return res
-
+	var dir := DirAccess.open("res://data/enemies")
+	if dir == null:
+		printerr("Spawner: Could not open res://data/enemies")
+		return null
+	dir.list_dir_begin()
+	var file := dir.get_next()
+	while file != "":
+		if file.ends_with(".tres"):
+			var res := load("res://data/enemies/%s" % file) as EnemyData
+			if res != null and res.enemy_id == enemy_id:
+				return res
+		file = dir.get_next()
+	dir.list_dir_end()
 	printerr("Spawner: No EnemyData found for ID '%s'" % enemy_id)
 	return null
 
@@ -89,76 +192,5 @@ func _get_random_spawn_position() -> Vector2:
 		_: return Vector2(1230, randf_range(100, 620))      # right
 
 
-func spawn_enemy(enemy_data: EnemyData, position: Vector2) -> void:
-	if enemy_data == null:
-		return
-
-	var enemy_scene_path := "res://scenes/game/enemy_ai.tscn"
-
-	var enemy_scene := load(enemy_scene_path) as PackedScene
-	if enemy_scene == null:
-		printerr("Spawner: Failed to load enemy scene at ", enemy_scene_path)
-		return
-
-	var enemy := enemy_scene.instantiate() as EnemyAI
-	if enemy == null:
-		printerr("Spawner: Failed to instantiate enemy")
-		return
-
-	enemy.enemy_data = enemy_data
-	enemy.global_position = position
-
-	# Connect enemy death signal to track remaining enemies
-	enemy.died.connect(_on_enemy_died)
-
-	# Spawn into the current scene; fall back to this spawner's parent (the
-	# combat scene root) when current_scene is unavailable — e.g. headless -s
-	# test mode, where the scene isn't registered as the current scene.
-	var container := get_tree().current_scene
-	if container == null:
-		container = get_parent() if get_parent() != null else get_tree().root
-	container.add_child(enemy)
-
-
-func _on_spawn_timer_timeout() -> void:
-	var wave := wave_data[current_wave]
-
-	if wave["enemies"].is_empty():
-		# All enemies queued, wait for them to die
-		is_waving_active = false
-		return
-
-	# Spawn the next enemy in the queue. (The old code only restarted the
-	# timer here and never spawned — so every wave produced exactly one
-	# enemy, _enemies_alive never reached 0, and no wave ever "cleared":
-	# the on-device "enemies don't respawn" bug.)
-	_spawn_next_enemy(wave)
-
-	# Keep spawning until the queue is empty.
-	if not wave["enemies"].is_empty():
-		var spawn_interval := wave.get("spawn_interval", 1.0) as float
-		spawn_timer.wait_time = spawn_interval
-		spawn_timer.start()
-
-
-func _on_enemy_died() -> void:
-	_enemies_alive -= 1
-
-	if _enemies_alive <= 0:
-		# Current wave cleared
-		if current_wave + 1 < wave_data.size():
-			# Start next wave after a delay
-			wave_delay_timer.wait_time = 2.0
-			wave_delay_timer.start()
-		else:
-			# All waves cleared
-			is_waving_active = false
-			all_waves_cleared.emit()
-
-
-func _on_wave_delay_timeout() -> void:
-	start_wave(current_wave + 1)
-
-
 func is_all_waves_cleared() -> bool:
-	return not is_waving_active and current_wave >= wave_data.size()
+	return not is_waving_active and _boss_spawned

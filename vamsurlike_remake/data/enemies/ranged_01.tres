@@ -6,9 +6,9 @@
 script = ExtResource("1_enemy")
 enemy_id = "ranged_01"
 enemy_name = "Ranger"
-hp = 30
-attack = 8
-defense = 1
-speed = 40.0
+hp = 18
+attack = 5
+defense = 0
+speed = 45.0
 ai_pattern = "ranged"
 xp_value = 20

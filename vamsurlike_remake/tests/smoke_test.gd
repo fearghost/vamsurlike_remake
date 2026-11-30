@@ -583,12 +583,9 @@ func _test_camera_keeps_player_in_view() -> void:
 	await process_frame
 
 
-## Phase 8: the on-device "enemies don't respawn" bug. The spawn timer's
-## timeout handler must actually SPAWN the next queued enemy — the old code
-## only restarted the timer, so each wave produced exactly one enemy and the
-## alive-counter never reached zero (no wave ever cleared).
+## Phase 8: continuous spawning — the spawn timer timeout must actually SPAWN the next enemy.
 func _test_wave_respawns_enemies() -> void:
-	print("--- Phase 8: spawn timer timeout spawns the next queued enemy ---")
+	print("--- Phase 8: spawn timer timeout spawns the next enemy ---")
 	var cs := current_scene
 	if cs == null or not cs.name.to_lower().contains("combat"):
 		failures.append("respawn: combat scene not active — skipped")
@@ -606,30 +603,29 @@ func _test_wave_respawns_enemies() -> void:
 	if auto_attack != null:
 		auto_attack.is_attacking = false
 
-	# Wait for in-flight projectiles from earlier phases to expire (3s
-	# lifetime) so one can't kill an enemy between the before/after counts.
+	# Wait for in-flight projectiles from earlier phases to expire (3s lifetime) so one can't kill an enemy between the before/after counts.
 	var clear_deadline := Time.get_ticks_msec() + 4000
 	while not get_nodes_in_group("projectiles").is_empty() and Time.get_ticks_msec() < clear_deadline:
 		await process_frame
 
-	var wave: Dictionary = spawner.wave_data[spawner.current_wave]
-	if not wave["enemies"].is_empty():
-		# Queue still has enemies — the timeout handler must spawn one now.
-		var before := get_nodes_in_group("enemies").size()
-		spawner._on_spawn_timer_timeout()
-		await process_frame
-		await process_frame
-		var after := get_nodes_in_group("enemies").size()
-		if after == before + 1:
-			passes.append("spawn timer timeout spawned the next queued enemy (%d -> %d)" % [before, after])
-		else:
-			failures.append("respawn: enemy count did not increase after spawn-timer timeout (%d -> %d) — enemies never respawn" % [before, after])
-			printerr("[FAIL] respawn: %d -> %d" % [before, after])
+	# Stop the real timer so only our manual request spawns (deterministic count).
+	spawner.stop_timers()
+
+	var before := get_nodes_in_group("enemies").size()
+	spawner.request_next_spawn()
+	await process_frame
+	await process_frame
+	var after := get_nodes_in_group("enemies").size()
+	if after == before + 1:
+		passes.append("spawn timer timeout spawned the next enemy (%d -> %d)" % [before, after])
 	else:
-		# Queue already drained by the real timer — that only happens if the
-		# timeout handler actually spawns (the old bug left the queue
-		# non-empty forever after enemy #1).
-		passes.append("spawn queue fully drained — every queued enemy of the current wave was spawned")
+		failures.append("respawn: enemy count did not increase after manual spawn request (%d -> %d) — enemies never respawn" % [before, after])
+		printerr("[FAIL] respawn: %d -> %d" % [before, after])
+
+	# Re-arm the real timer so later phases see a live stage.
+	if spawner.is_waving_active and not spawner._boss_spawned:
+		spawner.spawn_timer.wait_time = spawner.current_interval()
+		spawner.spawn_timer.start()
 	await process_frame
 
 

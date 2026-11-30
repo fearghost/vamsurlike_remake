@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_char")
 character_id = "female_knight"
-display_name = "White Knight"
+display_name = "Iolin"
 gender = "female"
 skin_color = Color(0.96, 0.80, 0.66, 1)
 hair_color = Color(0.07, 0.06, 0.08, 1)

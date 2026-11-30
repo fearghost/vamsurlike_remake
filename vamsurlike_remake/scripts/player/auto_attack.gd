@@ -85,11 +85,22 @@ func fire_projectile(target_position: Vector2) -> void:
 		_spawn_shot(Vector2(cos(angle), sin(angle)))
 
 
+func _character_basic_color() -> Color:
+	# The selected character's basic color (armor) — drives the shockwave tint.
+	var parent := get_parent()
+	if parent != null and is_instance_valid(parent):
+		var body = parent.get_node_or_null("Body")
+		if body != null and "character" in body and body.character != null:
+			return body.character.armor_color
+	return Color(0.85, 0.72, 1.00, 1)
+
+
 func _spawn_shot(direction: Vector2) -> void:
 	var parent := get_parent()
 	if parent == null or not is_inside_tree():
 		return
 
+	var basic_color := _character_basic_color()
 	# Try to use PoolManager for projectile pooling
 	var pool_manager := get_tree().get_first_node_in_group("pool_manager")
 	if pool_manager != null and pool_manager.has_method("acquire"):
@@ -99,6 +110,8 @@ func _spawn_shot(direction: Vector2) -> void:
 			# previous owner (an "enemy" shot would hit the player).
 			projectile.source_type = "player"
 			projectile.apply_source_style()
+			if projectile.has_method("set_color"):
+				projectile.set_color(basic_color)
 			projectile.global_position = parent.global_position
 			if projectile.has_method("set_velocity"):
 				projectile.set_velocity(direction * 400.0)
@@ -116,6 +129,8 @@ func _spawn_shot(direction: Vector2) -> void:
 			var projectile: Projectile = projectile_scene.instantiate() as Projectile
 			projectile.source_type = "player"
 			projectile.apply_source_style()
+			if projectile.has_method("set_color"):
+				projectile.set_color(basic_color)
 			projectile.global_position = parent.global_position
 			if projectile.has_method("set_direction"):
 				projectile.set_direction(direction)

@@ -6,9 +6,9 @@
 script = ExtResource("1_enemy")
 enemy_id = "charge_01"
 enemy_name = "Charger"
-hp = 80
-attack = 12
-defense = 3
-speed = 120.0
+hp = 42
+attack = 7
+defense = 2
+speed = 125.0
 ai_pattern = "charge"
 xp_value = 30

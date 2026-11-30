@@ -26,17 +26,17 @@ offset_bottom = 120.0
 theme_override_font_sizes/font_size = 44
 
 [node name="PreviewFemale" type="Node2D" parent="."]
-position = Vector2(400, 330)
+position = Vector2(220, 330)
 scale = Vector2(4.5, 4.5)
 
 [node name="NameFemale" type="Label" parent="."]
 layout_mode = 1
-text = "White Knight"
+text = "Iolin"
 horizontal_alignment = 1
 vertical_alignment = 1
 offset_top = 480.0
-offset_left = 220.0
-offset_right = 580.0
+offset_left = 60.0
+offset_right = 380.0
 offset_bottom = 520.0
 theme_override_font_sizes/font_size = 28
 
@@ -44,23 +44,23 @@ theme_override_font_sizes/font_size = 28
 layout_mode = 1
 text = "SELECT"
 offset_top = 530.0
-offset_left = 300.0
-offset_right = 500.0
+offset_left = 120.0
+offset_right = 320.0
 offset_bottom = 585.0
 theme_override_font_sizes/font_size = 22
 
 [node name="PreviewMale" type="Node2D" parent="."]
-position = Vector2(880, 330)
+position = Vector2(640, 330)
 scale = Vector2(4.5, 4.5)
 
 [node name="NameMale" type="Label" parent="."]
 layout_mode = 1
-text = "Black Knight"
+text = "Styner"
 horizontal_alignment = 1
 vertical_alignment = 1
 offset_top = 480.0
-offset_left = 700.0
-offset_right = 1060.0
+offset_left = 480.0
+offset_right = 800.0
 offset_bottom = 520.0
 theme_override_font_sizes/font_size = 28
 
@@ -68,8 +68,32 @@ theme_override_font_sizes/font_size = 28
 layout_mode = 1
 text = "SELECT"
 offset_top = 530.0
-offset_left = 780.0
-offset_right = 980.0
+offset_left = 540.0
+offset_right = 740.0
+offset_bottom = 585.0
+theme_override_font_sizes/font_size = 22
+
+[node name="PreviewRacid" type="Node2D" parent="."]
+position = Vector2(1060, 330)
+scale = Vector2(4.5, 4.5)
+
+[node name="NameRacid" type="Label" parent="."]
+layout_mode = 1
+text = "Racid"
+horizontal_alignment = 1
+vertical_alignment = 1
+offset_top = 480.0
+offset_left = 900.0
+offset_right = 1220.0
+offset_bottom = 520.0
+theme_override_font_sizes/font_size = 28
+
+[node name="RacidSelectButton" type="Button" parent="."]
+layout_mode = 1
+text = "SELECT"
+offset_top = 530.0
+offset_left = 960.0
+offset_right = 1160.0
 offset_bottom = 585.0
 theme_override_font_sizes/font_size = 22
 

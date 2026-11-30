@@ -1,20 +1,24 @@
 extends CanvasLayer
 
-## Character selection screen — picks one of two knights before combat starts.
+## Character selection screen — picks one of three fighters before combat starts.
 ## Each card shows a live quarter-view preview (same drawing path as the in-game body).
 
 @onready var preview_female: Node2D = $PreviewFemale
 @onready var preview_male: Node2D = $PreviewMale
+@onready var preview_racid: Node2D = $PreviewRacid
 @onready var female_button: Button = $FemaleSelectButton
 @onready var male_button: Button = $MaleSelectButton
+@onready var racid_button: Button = $RacidSelectButton
 @onready var back_button: Button = $BackButton
 
 
 func _ready() -> void:
 	_build_preview(preview_female, "female_knight")
 	_build_preview(preview_male, "male_knight")
+	_build_preview(preview_racid, "racid")
 	female_button.pressed.connect(func(): _on_select("female_knight"))
 	male_button.pressed.connect(func(): _on_select("male_knight"))
+	racid_button.pressed.connect(func(): _on_select("racid"))
 	back_button.pressed.connect(_on_back_pressed)
 
 
