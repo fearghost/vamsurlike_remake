@@ -163,7 +163,7 @@ func fire_projectile(target_position: Vector2) -> void:
 		return
 	SoundManager.play_shoot()
 
-	var parent := get_parent()
+	var parent := get_parent() as Node2D
 	if parent == null or not is_inside_tree():
 		return
 
@@ -185,7 +185,7 @@ func _character_basic_color() -> Color:
 
 
 func _spawn_shot(direction: Vector2) -> void:
-	var parent := get_parent()
+	var parent := get_parent() as Node2D
 	if parent == null or not is_inside_tree():
 		return
 
@@ -272,7 +272,7 @@ func refresh_flame_shields() -> void:
 
 
 func _spawn_orbiter(index: int) -> void:
-	var parent := get_parent()
+	var parent := get_parent() as Node2D
 	if parent == null or not is_inside_tree():
 		return
 	var script := load("res://scripts/player/orbit_projectile.gd") as Script
@@ -336,7 +336,7 @@ func _on_flurry_timer_timeout() -> void:
 ## the edge of the visible screen. Size and damage both grow with level; the
 ## damage ratio scales off the CURRENT base attack (so Attack Up grows it too).
 func _fire_ring_shot(stats: PlayerStats) -> void:
-	var parent := get_parent()
+	var parent := get_parent() as Node2D
 	if parent == null or not is_instance_valid(parent):
 		return
 	var level := stats.get_skill_level("ring_shot")
@@ -369,7 +369,7 @@ func _do_flurry_swing() -> void:
 	if not is_attacking or not is_inside_tree():
 		_flurry_active = false
 		return
-	var parent := get_parent()
+	var parent := get_parent() as Node2D
 	var stats := _stats()
 	if parent == null or not is_instance_valid(parent) or stats == null:
 		_flurry_active = false
@@ -413,7 +413,7 @@ func _do_flurry_swing() -> void:
 ## Transient arc-band flash at the player position, rotated to `angle`. Fades by
 ## simply being freed after a short lifetime — reads as one quick swing.
 func _spawn_slash_visual(angle: float) -> void:
-	var parent := get_parent()
+	var parent := get_parent() as Node2D
 	if parent == null or not is_instance_valid(parent):
 		return
 	var visual := Node2D.new()

@@ -107,7 +107,7 @@ func skill_damage(ratio: float, flat: int, skill_level: int) -> int:
 ## Cooldown-reduction skill (쿨타임 감소): each level cuts every skill cast
 ## cooldown by 6%, capped at -50%. Applied to ring shot / flurry timers and the dash cooldown.
 func skill_cooldown_multiplier() -> float:
-	var reduction := min(0.5, 0.06 * get_skill_level("cooldown_reduction"))
+	var reduction: float = min(0.5, 0.06 * get_skill_level("cooldown_reduction"))
 	return 1.0 - reduction
 
 
