@@ -76,8 +76,8 @@ func _run() -> void:
 	# --- F2: drive LEFT movement → SwordArm must mirror (scale.x == -1) and be rebuilt ---
 	player.set_input_direction(Vector2(-1, 0))
 	await _settle(12)
-	var body_ref := player.get("body_ref")
-	var body_facing := player.get("body_facing")
+	var body_ref: Variant = player.get("body_ref")
+	var body_facing: int = int(player.get("body_facing"))
 	print("[F2-DIAG] velocity=%s | current_direction=%s | body_ref null=%s valid=%s | body_facing=%d | pos=%s" % [str(player.get("velocity")), str(player.get("current_direction")), str(body_ref == null), str(is_instance_valid(body_ref) if body_ref != null else false), int(body_facing), str(player.global_position)])
 	var arm_left := body.find_child("SwordArm", true, false) as Node2D
 	if arm_left == null:
