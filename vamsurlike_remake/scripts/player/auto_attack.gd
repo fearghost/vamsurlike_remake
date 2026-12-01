@@ -9,6 +9,11 @@ extends Node
 ## skill increases it by one. Orbiting flame shields are managed here as well: each
 ## pick of the "Flame Shield" skill adds one shield that circles the player.
 ## All shields share activation time and lifetime so they appear/vanish together.
+## Also manages two passive skills with their own independent cooldown timers
+## (not tied to the basic attack cadence): the ring shot (비) — a piercing ring
+## that flies forward until the screen edge — and the flurry (연) — a burst of
+## consecutive sword swings in front of the player. Both read their level from
+## PlayerStats at fire time, so they scale with base attack AND skill level.
 
 @export var attack_interval: float = 1.0
 @export var attack_range: float = 300.0
@@ -22,6 +27,16 @@ var is_attacking: bool = false
 var orbit_count: int = 0
 var _orbiters: Array[Node] = []
 
+# Passive skill timers (independent of the basic attack cadence).
+const RING_BASE_COOLDOWN := 2.5   # seconds between ring shots at level 1
+const FLURRY_BASE_COOLDOWN := 3.5 # seconds between flurry bursts at level 1
+var _ring_timer: Timer = null
+var _flurry_timer: Timer = null
+# Flurry burst state (swings fired over ~0.45s).
+var _flurry_active := false
+var _flurry_swings_left := 0
+var _flurry_tick := 0.0
+
 
 func _ready() -> void:
 	timer = Timer.new()
@@ -31,20 +46,94 @@ func _ready() -> void:
 	add_child(timer)
 	timer.timeout.connect(_on_attack_timer_timeout)
 
+	# Ring shot (비) and flurry (연) each run their own cooldown timer, independent
+	# of the basic attack cadence — they are skills, not part of the base attack.
+	_ring_timer = Timer.new()
+	_ring_timer.one_shot = true
+	_ring_timer.autostart = false
+	_ring_timer.timeout.connect(_on_ring_timer_timeout)
+	add_child(_ring_timer)
+	_flurry_timer = Timer.new()
+	_flurry_timer.one_shot = true
+	_flurry_timer.autostart = false
+	_flurry_timer.timeout.connect(_on_flurry_timer_timeout)
+	add_child(_flurry_timer)
+
 
 func start_attack() -> void:
 	is_attacking = true
+	timer.wait_time = _effective_interval()
 	timer.start()
+	_ring_timer.wait_time = RING_BASE_COOLDOWN * _skill_cooldown_multiplier()
+	_ring_timer.start()
+	_flurry_timer.wait_time = FLURRY_BASE_COOLDOWN * _skill_cooldown_multiplier()
+	_flurry_timer.start()
 
 
 func stop_attack() -> void:
 	is_attacking = false
 	timer.stop()
+	if _ring_timer != null:
+		_ring_timer.stop()
+	if _flurry_timer != null:
+		_flurry_timer.stop()
 
 
 func _process(delta: float) -> void:
+	if not is_inside_tree():
+		return
 	if is_attacking:
 		find_nearest_enemy()
+	# Flurry burst runs on its own cadence (one swing every ~0.09s), independent of timers.
+	if _flurry_active:
+		_flurry_tick -= delta
+		if _flurry_tick <= 0.0:
+			_do_flurry_swing()
+			_flurry_tick = 0.09
+
+
+# --- Skill helpers -----------------------------------------------------------
+
+func _player() -> Node:
+	return get_parent()
+
+
+func _stats() -> PlayerStats:
+	var p := _player()
+	if p == null or not is_instance_valid(p):
+		return null
+	return p.get_node_or_null("PlayerStats") as PlayerStats
+
+
+func _skill_cooldown_multiplier() -> float:
+	var stats := _stats()
+	if stats == null:
+		return 1.0
+	return stats.skill_cooldown_multiplier()
+
+
+func _effective_interval() -> float:
+	var stats := _stats()
+	if stats == null:
+		return attack_interval
+	return attack_interval * stats.attack_interval_multiplier()
+
+
+## The direction the player is facing — current move input, else last stored
+## facing (kept by PlayerController), else right. Skills fire forward from here;
+## they are NOT aimed at any enemy.
+func _facing_direction() -> Vector2:
+	var p := _player()
+	if p != null and is_instance_valid(p):
+		if "current_direction" in p:
+			var dir = p.current_direction as Vector2
+			if dir.length() > 0.001:
+				return dir.normalized()
+		if "facing" in p:
+			var f = p.facing as Vector2
+			if f.length() > 0.001:
+				return f.normalized()
+	return Vector2.RIGHT
 
 
 func find_nearest_enemy() -> Node2D:
@@ -154,13 +243,32 @@ func add_orbit() -> void:
 			o.set_phase(TAU * float(i) / float(max(1, _orbiters.size())))
 		if is_instance_valid(o) and o.has_method("sync_activation"):
 			o.sync_activation()
+	refresh_flame_shields()
 
 
 func sync_damage(amount: int) -> void:
 	attack_damage = amount
+	refresh_flame_shields()
+
+
+## Recompute every active flame shield's damage and rotation speed from the CURRENT
+## base attack + skill level. Called whenever attack changes or a pick is applied,
+## so skills grow with the player (not just at creation time). Damage = ratio of
+## current base attack + flat per-level bonus; rotation speeds up every 3 levels.
+func refresh_flame_shields() -> void:
+	var stats := _stats()
+	if stats == null or not is_inside_tree():
+		return
+	var level := stats.get_skill_level("orbit_projectile")
+	var dmg := stats.skill_damage(1.0, 4, level) if level > 0 else attack_damage
+	var speed := 2.8 + floori(float(level) / 3.0) * 0.5
 	for o in _orbiters:
-		if is_instance_valid(o) and "damage" in o:
-			o.damage = amount
+		if not is_instance_valid(o):
+			continue
+		if "damage" in o:
+			o.damage = dmg
+		if "angular_speed" in o:
+			o.angular_speed = speed
 
 
 func _spawn_orbiter(index: int) -> void:
@@ -170,9 +278,13 @@ func _spawn_orbiter(index: int) -> void:
 	var script := load("res://scripts/player/orbit_projectile.gd") as Script
 	if script == null:
 		return
+	var stats := _stats()
+	var level := stats.get_skill_level("orbit_projectile") if stats != null else 1
 	var orbiter := Area2D.new()
 	orbiter.set_script(script)
-	orbiter.damage = attack_damage
+	orbiter.damage = stats.skill_damage(1.0, 4, level) if stats != null and level > 0 else attack_damage
+	if "angular_speed" in orbiter:
+		orbiter.angular_speed = 2.8 + floori(float(level) / 3.0) * 0.5
 	orbiter.phase = TAU * float(index) / float(max(1, orbit_count))
 	parent.add_child(orbiter)
 	_orbiters.append(orbiter)
@@ -183,7 +295,150 @@ func _on_attack_timer_timeout() -> void:
 		return
 	if nearest_enemy != null:
 		fire_projectile(nearest_enemy.global_position)
-	# ALWAYS restart: the timer is one-shot, so skipping start() here when no
-	# enemy is in range kills auto-attack permanently (enemies spawn outside
-	# attack_range, so the first timeout always has no target).
+	# ALWAYS restart with the CURRENT effective interval (the attack-speed skill
+	# shortens it over time, so recompute every cycle rather than caching once).
+	timer.wait_time = _effective_interval()
 	timer.start()
+
+
+func refresh_skill_timers() -> void:
+	if not is_inside_tree():
+		return
+	if _ring_timer != null and is_attacking:
+		_ring_timer.wait_time = RING_BASE_COOLDOWN * _skill_cooldown_multiplier()
+		_ring_timer.start()
+	if _flurry_timer != null and is_attacking:
+		_flurry_timer.wait_time = FLURRY_BASE_COOLDOWN * _skill_cooldown_multiplier()
+		_flurry_timer.start()
+
+
+func _on_ring_timer_timeout() -> void:
+	if not is_attacking or not is_inside_tree():
+		return
+	var stats := _stats()
+	if stats != null and stats.get_skill_level("ring_shot") > 0:
+		_fire_ring_shot(stats)
+	_ring_timer.wait_time = RING_BASE_COOLDOWN * _skill_cooldown_multiplier()
+	_ring_timer.start()
+
+
+func _on_flurry_timer_timeout() -> void:
+	if not is_attacking or not is_inside_tree():
+		return
+	var stats := _stats()
+	if stats != null and stats.get_skill_level("flurry") > 0:
+		_start_flurry_burst(stats)
+	_flurry_timer.wait_time = FLURRY_BASE_COOLDOWN * _skill_cooldown_multiplier()
+	_flurry_timer.start()
+
+
+## 비 — ring shot: a piercing ring fired forward from the player, flying until
+## the edge of the visible screen. Size and damage both grow with level; the
+## damage ratio scales off the CURRENT base attack (so Attack Up grows it too).
+func _fire_ring_shot(stats: PlayerStats) -> void:
+	var parent := get_parent()
+	if parent == null or not is_instance_valid(parent):
+		return
+	var level := stats.get_skill_level("ring_shot")
+	if level < 1:
+		return
+	var script := load("res://scripts/player/ring_projectile.gd") as Script
+	if script == null:
+		return
+	var ring := Area2D.new()
+	ring.set_script(script)
+	ring.damage = stats.skill_damage(1.2, 6, level)
+	ring.radius = 12.0 + 4.0 * float(level)   # size grows with level
+	ring.source_color = _character_basic_color()
+	ring.global_position = parent.global_position
+	get_tree().root.add_child(ring)
+	if ring.has_method("launch"):
+		ring.launch(_facing_direction())
+
+
+## 연 — flurry: a burst of consecutive sword swings (5 per cast) in front of the
+## player, each dealing damage to enemies within range and arc. Directions grow
+## every 3 levels: L<=2 front only -> L=3..5 front+back -> L>=6 three directions at 120°.
+func _start_flurry_burst(stats: PlayerStats) -> void:
+	_flurry_active = true
+	_flurry_swings_left = 5
+	_flurry_tick = 0.0   # first swing fires immediately
+
+
+func _do_flurry_swing() -> void:
+	if not is_attacking or not is_inside_tree():
+		_flurry_active = false
+		return
+	var parent := get_parent()
+	var stats := _stats()
+	if parent == null or not is_instance_valid(parent) or stats == null:
+		_flurry_active = false
+		return
+	var level := stats.get_skill_level("flurry")
+	if level < 1:
+		_flurry_active = false
+		return
+	var facing := _facing_direction()
+	var base_angle := facing.angle()
+	var dirs: Array[float] = []
+	if level >= 6:
+		dirs = [base_angle - TAU / 3.0, base_angle, base_angle + TAU / 3.0]
+	elif level >= 3:
+		dirs = [base_angle, base_angle + PI]
+	else:
+		dirs = [base_angle]
+	var swing_damage := stats.skill_damage(0.7, 4, level)
+	var range := 130.0
+	var arc := 1.15   # ~66° tolerance per direction
+	var enemies := get_tree().get_nodes_in_group("enemies")
+	for enemy in enemies:
+		if not is_instance_valid(enemy) or not enemy is Node2D:
+			continue
+		var to := (enemy as Node2D).global_position - parent.global_position
+		if to.length() > range + 24.0:
+			continue
+		var ang := to.angle()
+		for d in dirs:
+			if abs(wrapf(ang - d, -PI, PI)) <= arc:
+				if (enemy as Node2D).has_method("take_damage"):
+					(enemy as Node2D).take_damage(swing_damage)
+				break
+	for d in dirs:
+		_spawn_slash_visual(d)
+	_flurry_swings_left -= 1
+	if _flurry_swings_left <= 0:
+		_flurry_active = false
+
+
+## Transient arc-band flash at the player position, rotated to `angle`. Fades by
+## simply being freed after a short lifetime — reads as one quick swing.
+func _spawn_slash_visual(angle: float) -> void:
+	var parent := get_parent()
+	if parent == null or not is_instance_valid(parent):
+		return
+	var visual := Node2D.new()
+	visual.global_position = parent.global_position
+	visual.rotation = angle
+	var band := Polygon2D.new()
+	band.polygon = _arc_band_polygon(34.0, 120.0, -1.15, 1.15, 14)
+	band.color = Color(1.0, 0.95, 0.75, 0.55)
+	visual.add_child(band)
+	get_tree().root.add_child(visual)
+	var t := Timer.new()
+	t.wait_time = 0.22
+	t.one_shot = true
+	t.autostart = false
+	visual.add_child(t)
+	t.timeout.connect(func() -> void: if is_instance_valid(visual): visual.queue_free())
+	t.start()
+
+
+func _arc_band_polygon(r_in: float, r_out: float, a0: float, a1: float, segments: int = 12) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in range(segments + 1):
+		var a := lerpf(a0, a1, float(i) / float(segments))
+		pts.append(Vector2(cos(a) * r_out, sin(a) * r_out))
+	for i in range(segments, -1, -1):
+		var a := lerpf(a0, a1, float(i) / float(segments))
+		pts.append(Vector2(cos(a) * r_in, sin(a) * r_in))
+	return pts

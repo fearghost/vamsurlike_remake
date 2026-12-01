@@ -2,20 +2,26 @@ class_name SkillSelect
 extends CanvasLayer
 
 
-## Level-up overlay: shows 3 random skill choices and applies the picked one.
+## Level-up overlay: shows up to 3 random skill choices and applies the picked one.
 ## The tree is paused by the caller while this is visible; buttons still fire
 ## while paused (standard pause-menu pattern). All UI nodes are built in code
 ## so no scene file needs to be kept in sync with the layout.
 
 signal skill_chosen(skill_id: String)
 
+# Korean names + short descriptions — long text overflows the fixed button slots.
 const SKILLS := [
-	{"id": "extra_projectile", "name": "Extra Projectile", "desc": "+1 attack projectile, spread evenly across 360°"},
-	{"id": "attack_up", "name": "Attack Up", "desc": "+5 attack power"},
-	{"id": "heal", "name": "Energy Restore", "desc": "Restore HP to full"},
-	{"id": "range_up", "name": "Long Range", "desc": "+80 attack range"},
-	{"id": "speed_up", "name": "Swift Boots", "desc": "+25 move speed"},
-	{"id": "orbit_projectile", "name": "Flame Shield", "desc": "A flame shield circles you for 5s dealing collision damage; re-fires after a cooldown. Each pick adds one shield — all shields appear and vanish together."},
+	{"id": "extra_projectile", "name": "추가 투사체", "desc": "기본 공격에 투사체 +1발 (360° 분산)"},
+	{"id": "attack_up", "name": "공격력 증가", "desc": "기본 공격력 +5"},
+	{"id": "max_hp", "name": "최대 체력 증가", "desc": "최대 체력 +25 (현재 HP도 +25)"},
+	{"id": "range_up", "name": "사거리 증가", "desc": "투사체 사거리 +80px"},
+	{"id": "speed_up", "name": "이동속도 증가", "desc": "이동 속도 +25"},
+	{"id": "orbit_projectile", "name": "화염방패", "desc": "주위를 맴도는 화염 오브 (레벨당 +1개)"},
+	{"id": "ring_shot", "name": "원형 투사체", "desc": "전방을 향해 관통하는 고리 — 크기·공격력 증가"},
+	{"id": "flurry", "name": "연속 베기", "desc": "5회 연속 검 휘두르기 · 3레벨마다 방향 추가"},
+	{"id": "dash", "name": "순간 돌진", "desc": "쿨타임이 차면 별도 버튼으로 돌진"},
+	{"id": "cooldown_reduction", "name": "쿨타임 감소", "desc": "모든 스킬 쿨타임 -6% (최대 -50%)"},
+	{"id": "attack_speed", "name": "공격속도 증가", "desc": "기본 투사체 발사 주기 단축"},
 ]
 
 var _buttons: Array[Button] = []
@@ -67,12 +73,29 @@ func _ready() -> void:
 
 
 func open() -> void:
-	var pool := SKILLS.duplicate()
+	var stats := _find_stats()
+	# Exclude skills already at max level — the player can't pick what they have.
+	var pool := []
+	for skill in SKILLS:
+		if stats == null or stats.get_skill_level(skill["id"]) < PlayerStats.MAX_SKILL_LEVEL:
+			pool.append(skill)
 	pool.shuffle()
 	_choices = pool.slice(0, 3)
 	for i in range(3):
-		var skill = _choices[i]
-		_buttons[i].text = "%s\n%s" % [skill["name"], skill["desc"]]
+		if i < _choices.size():
+			var skill = _choices[i]
+			_buttons[i].text = "%s\n%s" % [skill["name"], skill["desc"]]
+			_buttons[i].visible = true
+		else:
+			_buttons[i].visible = false
+	if _choices.is_empty():
+		# Everything is maxed — close immediately so the tree unpauses and play continues.
+		for btn in _buttons:
+			if is_instance_valid(btn):
+				btn.visible = false
+		close()
+		skill_chosen.emit("")
+		return
 	visible = true
 	if is_instance_valid(_buttons[0]):
 		_buttons[0].grab_focus()
@@ -91,12 +114,22 @@ func _on_choice_pressed(index: int) -> void:
 	skill_chosen.emit(skill["id"])
 
 
+func _find_stats() -> PlayerStats:
+	var player := get_tree().get_first_node_in_group("player") as PlayerController
+	if player == null or not is_instance_valid(player):
+		return null
+	return player.player_stats as PlayerStats
+
+
 func _apply_skill(skill_id: String) -> void:
 	var player := get_tree().get_first_node_in_group("player") as PlayerController
 	if player == null or not is_instance_valid(player):
 		return
 	var auto_attack := player.auto_attack
 	var stats := player.player_stats as PlayerStats
+	# Record the level for every skill uniformly (capped at 9 by add_skill_level).
+	if stats != null and not skill_id.is_empty():
+		stats.add_skill_level(skill_id)
 	match skill_id:
 		"extra_projectile":
 			if auto_attack != null:
@@ -106,9 +139,10 @@ func _apply_skill(skill_id: String) -> void:
 				stats.attack += 5
 			if auto_attack != null and stats != null:
 				auto_attack.sync_damage(stats.attack)
-		"heal":
+		"max_hp":
 			if stats != null:
-				stats.heal(stats.max_hp)
+				stats.max_hp += 25
+				stats.heal(25)   # current HP grows by the same amount (capped at new max); emits hp_changed for HUD
 		"range_up":
 			if auto_attack != null:
 				auto_attack.attack_range += 80.0
@@ -116,4 +150,8 @@ func _apply_skill(skill_id: String) -> void:
 			player.move_speed += 25.0
 		"orbit_projectile":
 			if auto_attack != null:
-				auto_attack.add_orbit()
+				auto_attack.add_orbit()   # rebuilds the shield visual for the new count immediately
+		"ring_shot", "flurry":
+			if auto_attack != null and auto_attack.has_method("refresh_skill_timers"):
+				auto_attack.refresh_skill_timers()   # new level takes effect right away, not after the old timer expires
+		# dash / cooldown_reduction / attack_speed are passive — read dynamically at fire time; nothing to apply beyond the level record.

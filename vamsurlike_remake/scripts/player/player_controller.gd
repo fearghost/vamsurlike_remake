@@ -4,14 +4,27 @@ extends CharacterBody2D
 
 ## Player controller that reads input from VirtualJoystick and drives movement.
 ## Builds its own quarter-view body (shadow + flattened circle + highlight) when no child Body exists — flat boxes read as top-down, this reads as viewed from above at an angle.
+## Also owns the dash skill (혼): a short instant burst in the facing direction with an aura of light wrapping the body — visible ONLY for the duration of the dash and off afterwards. The dash is triggered by a separate button when its cooldown is ready, not automatically.
 
 
 @export var move_speed: float = 200.0
 
 var current_direction: Vector2 = Vector2.ZERO
+var facing := Vector2.RIGHT   # last non-zero input direction (skills fire forward from here)
 var is_attacking: bool = false
 var player_stats: Node  # reference to PlayerStats node
 var auto_attack: AutoAttack  # reference to AutoAttack component
+
+# --- Dash state machine (혼) ---
+const DASH_BASE_COOLDOWN := 8.0    # seconds between dash casts at level 1
+const DASH_DURATION := 0.22        # burst duration in seconds — instant-feeling, not a sustained glide
+var _dashing := false
+var _dash_dir := Vector2.RIGHT
+var _dash_distance := 640.0
+var _dash_time_left := 0.0
+var _dash_hits: Array = []         # enemies already hit this dash (one hit per enemy per cast)
+var _dash_cooldown_left := 0.0
+var _aura: Node2D = null
 
 
 func _ready() -> void:
@@ -69,16 +82,171 @@ func _ready() -> void:
 ## crawls/freezes and then speeds back up — the on-device "controls stop
 ## working, stutters, then moves again" bug.
 func _physics_process(delta: float) -> void:
-	velocity = current_direction * move_speed
-	move_and_slide()
-
+	if _dashing:
+		_update_dash(delta)
+	else:
+		velocity = current_direction * move_speed
+		move_and_slide()
 	# Keep the player inside the map — no walking off into the void.
 	var margin := 18.0  # player collision radius
 	global_position = global_position.clamp(Vector2(margin, margin), MapConfig.MAP_SIZE - Vector2(margin, margin))
+	if _dash_cooldown_left > 0.0:
+		_dash_cooldown_left -= delta
 
 
 func set_input_direction(direction: Vector2) -> void:
-	current_direction = direction.normalized()
+	if direction.length() > 0.001:
+		current_direction = direction.normalized()
+		facing = current_direction
+	else:
+		current_direction = Vector2.ZERO
+
+
+# --- Dash (혼) -----------------------------------------------------------------
+
+func dash_ready() -> bool:
+	if _dashing or _dash_cooldown_left > 0.0:
+		return false
+	var stats := player_stats as PlayerStats
+	return stats != null and stats.get_skill_level("dash") > 0
+
+
+func dash_cooldown_left() -> float:
+	return maxf(0.0, _dash_cooldown_left)
+
+
+func dash_skill_level() -> int:
+	var stats := player_stats as PlayerStats
+	return stats.get_skill_level("dash") if stats != null else 0
+
+
+## Called by the HUD button when the cooldown is ready. Returns true if the dash started.
+func try_dash() -> bool:
+	if not is_inside_tree() or _dashing:
+		return false
+	var stats := player_stats as PlayerStats
+	if stats == null:
+		return false
+	var level := stats.get_skill_level("dash")
+	if level < 1 or _dash_cooldown_left > 0.0:
+		return false
+	var dir := current_direction if current_direction.length() > 0.001 else facing
+	if dir.length() < 0.001:
+		dir = Vector2.RIGHT
+	_dash_dir = dir.normalized()
+	# Distance grows every level-3 step: half the screen at L1, +100px per tier.
+	var vp := get_viewport().get_visible_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		vp = Vector2(1280, 720)
+	_dash_distance = maxf(vp.x, vp.y) * 0.5 + floori(float(level) / 3.0) * 100.0
+	_dash_time_left = DASH_DURATION
+	_dash_hits.clear()
+	_dashing = true
+	# The aura turns ON only for the duration of the dash — it is off afterwards.
+	_show_aura(level)
+	return true
+
+
+func _update_dash(delta: float) -> void:
+	var stats := player_stats as PlayerStats
+	if stats == null or not is_instance_valid(self):
+		_end_dash()
+		return
+	var level := stats.get_skill_level("dash")
+	var speed := _dash_distance / DASH_DURATION
+	velocity = _dash_dir * speed
+	move_and_slide()
+	# Aura pulses gently while the dash is active.
+	if _aura != null and is_instance_valid(_aura):
+		var t := Time.get_ticks_msec() / 1000.0
+		var base := _aura_radius(level) / 34.0
+		var s := base * (1.0 + 0.08 * sin(t * 10.0))
+		_aura.scale = Vector2(s, s)
+	# Contact damage: enemies the dash passes through take one hit per cast.
+	var aura_r := _aura_radius(level) + 18.0   # body radius on top of the light ring
+	var enemies := get_tree().get_nodes_in_group("enemies")
+	for enemy in enemies:
+		if not is_instance_valid(enemy) or not (enemy is Node2D):
+			continue
+		var e := enemy as Node2D
+		if e in _dash_hits:
+			continue
+		if e.global_position.distance_to(global_position) <= aura_r:
+			if e.has_method("take_damage"):
+				e.take_damage(stats.skill_damage(2.0, 12, level))
+			_dash_hits.append(e)
+	_dash_time_left -= delta
+	if _dash_time_left <= 0.0:
+		_end_dash()
+
+
+func _end_dash() -> void:
+	_dashing = false
+	velocity = Vector2.ZERO
+	# Aura OFF — it only exists while the dash is active.
+	if _aura != null and is_instance_valid(_aura):
+		_aura.visible = false
+	var stats := player_stats as PlayerStats
+	var mult := stats.skill_cooldown_multiplier() if stats != null else 1.0
+	_dash_cooldown_left = DASH_BASE_COOLDOWN * mult
+
+
+# --- Aura visual (light wrapping the body — only during the dash) --------------
+
+func _aura_radius(level: int) -> float:
+	# Base radius grows every level-3 step, like the other scaling skills.
+	return 34.0 + floori(float(level) / 3.0) * 12.0
+
+
+func _show_aura(level: int) -> void:
+	if _aura == null or not is_instance_valid(_aura):
+		_build_aura()
+	if _aura != null and is_instance_valid(_aura):
+		_aura.visible = true
+		var base := _aura_radius(level) / 34.0
+		_aura.scale = Vector2(base, base)
+
+
+func _build_aura() -> void:
+	if _aura != null and is_instance_valid(_aura):
+		return
+	var aura := Node2D.new()
+	aura.name = "DashAura"
+	# Soft glow — light wrapping the body, not a solid shield.
+	var glow := Polygon2D.new()
+	glow.polygon = _ellipse_polygon(34.0 * 1.45, 34.0 * 1.35)
+	glow.color = Color(1.0, 0.92, 0.55, 0.16)
+	aura.add_child(glow)
+	var outer := Polygon2D.new()
+	outer.polygon = _donut_polygon(34.0, 23.5, 26)
+	outer.color = Color(1.0, 0.92, 0.55, 0.42)
+	aura.add_child(outer)
+	var core := Polygon2D.new()
+	core.polygon = _donut_polygon(19.7, 13.6, 26)
+	core.color = Color(1.0, 0.98, 0.82, 0.9)
+	aura.add_child(core)
+	add_child(aura)
+	aura.visible = false
+	_aura = aura
+
+
+func _ellipse_polygon(rx: float, ry: float, segments: int = 24) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in range(segments):
+		var a := TAU * float(i) / float(segments)
+		pts.append(Vector2(cos(a) * rx, sin(a) * ry))
+	return pts
+
+
+func _donut_polygon(r_out: float, r_in: float, segments: int = 24) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in range(segments + 1):
+		var a := TAU * float(i) / float(segments)
+		pts.append(Vector2(cos(a) * r_out, sin(a) * r_out))
+	for i in range(segments, -1, -1):
+		var a := TAU * float(i) / float(segments)
+		pts.append(Vector2(cos(a) * r_in, sin(a) * r_in))
+	return pts
 
 
 func start_auto_attack() -> void:

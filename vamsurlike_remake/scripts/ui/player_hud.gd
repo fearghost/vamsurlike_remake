@@ -10,6 +10,7 @@ extends CanvasLayer
 
 var level_label: Label = null
 var xp_bar: TextureProgressBar = null
+var dash_button: Button = null
 
 
 func _ready() -> void:
@@ -41,6 +42,20 @@ func _ready() -> void:
 		if not player_stats.xp_changed.is_connected(update_xp):
 			player_stats.xp_changed.connect(update_xp)
 
+	# Build the dash button (혼) — a separate control that appears only once the
+	# skill is picked; it shows the cooldown countdown while waiting and turns
+	# bright when ready. Sits top-right so it never overlaps the joystick
+	# (bottom-right) or the stage label (top-left).
+	dash_button = Button.new()
+	dash_button.name = "DashButton"
+	dash_button.text = "혼"
+	dash_button.position = Vector2(1130, 20)
+	dash_button.size = Vector2(130, 56)
+	dash_button.visible = false
+	add_child(dash_button)
+	if not dash_button.pressed.is_connected(_on_dash_button_pressed):
+		dash_button.pressed.connect(_on_dash_button_pressed)
+
 	# Connect to GameManager for stage updates
 	var gm := get_node_or_null("/root/GameManager")
 	if gm != null:
@@ -53,6 +68,30 @@ func _on_game_state_changed(new_state: int) -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm != null and new_state == 2:  # COMBAT
 		update_stage(gm.current_stage_id)
+
+
+func _process(_delta: float) -> void:
+	if dash_button == null or not is_instance_valid(dash_button):
+		return
+	var controller := get_tree().get_first_node_in_group("player") as PlayerController
+	if controller == null or not is_instance_valid(controller):
+		dash_button.visible = false
+		return
+	var level := controller.dash_skill_level()
+	if level < 1:
+		dash_button.visible = false
+		return
+	dash_button.visible = true
+	if controller.dash_ready():
+		dash_button.text = "혼"
+	else:
+		dash_button.text = "%.1f초" % controller.dash_cooldown_left()
+
+
+func _on_dash_button_pressed() -> void:
+	var controller := get_tree().get_first_node_in_group("player") as PlayerController
+	if controller != null and is_instance_valid(controller):
+		controller.try_dash()
 
 
 func _find_player_stats() -> Node:

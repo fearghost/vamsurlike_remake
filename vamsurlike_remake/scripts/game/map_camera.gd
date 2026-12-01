@@ -13,6 +13,7 @@ const DESIGN_VH := 720.0
 var player: Node2D = null
 
 func _ready() -> void:
+	add_to_group("map_camera")
 	player = _find_player()
 
 func _process(_delta: float) -> void:

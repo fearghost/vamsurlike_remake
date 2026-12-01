@@ -105,8 +105,12 @@ func _find_stats(player: Node) -> Node:
 
 
 func _pick_enemy_id(level: int) -> String:
-	var pool := ["chase_01", "ranged_01"]
+	# Weighted pool — projectile-shooting enemies (ranged/mage) are deliberately rare.
+	# chase is the workhorse; charge and knight join at their level gates with moderate weight;
+	# ranged stays low, mage only appears late AND lightly weighted.
+	var pool := ["chase_01", "chase_01", "chase_01", "ranged_01"]
 	if level >= CHARGE_MIN_LEVEL:
+		pool.append("charge_01")
 		pool.append("charge_01")
 	if level >= KNIGHT_MIN_LEVEL:
 		pool.append("knight_01")
