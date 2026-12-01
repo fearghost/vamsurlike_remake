@@ -166,21 +166,14 @@ func spawn_enemy(enemy_data: EnemyData, position: Vector2) -> void:
 
 
 func _load_enemy_by_id(enemy_id: String) -> EnemyData:
-	var dir := DirAccess.open("res://data/enemies")
-	if dir == null:
-		printerr("Spawner: Could not open res://data/enemies")
+	# Direct load by ID — DirAccess directory listing on res:// is unreliable in
+	# exported (.pck) builds, which would silently return null and stop all spawns.
+	var path := "res://data/enemies/%s.tres" % enemy_id
+	var res := load(path) as EnemyData
+	if res == null or res.enemy_id != enemy_id:
+		printerr("Spawner: No EnemyData found for ID '%s' (tried %s)" % [enemy_id, path])
 		return null
-	dir.list_dir_begin()
-	var file := dir.get_next()
-	while file != "":
-		if file.ends_with(".tres"):
-			var res := load("res://data/enemies/%s" % file) as EnemyData
-			if res != null and res.enemy_id == enemy_id:
-				return res
-		file = dir.get_next()
-	dir.list_dir_end()
-	printerr("Spawner: No EnemyData found for ID '%s'" % enemy_id)
-	return null
+	return res
 
 
 func _get_random_spawn_position() -> Vector2:
