@@ -11,7 +11,8 @@ extends CharacterBody2D
 
 var current_direction: Vector2 = Vector2.ZERO
 var facing := Vector2.RIGHT   # last non-zero input direction (skills fire forward from here)
-var body_node: Node2D  # quarter-view Body — leaned toward horizontal movement direction
+var body_ref: Variant   # script-attached Body node — rebuilt when the horizontal movement direction flips
+var body_facing := 1     # sticky facing the Body was built for (-1 left / +1 right)
 var is_attacking: bool = false
 var player_stats: Node  # reference to PlayerStats node
 var auto_attack: AutoAttack  # reference to AutoAttack component
@@ -61,7 +62,9 @@ func _ready() -> void:
 			body.setup(data)
 			add_child(body)
 
-	body_node = find_child("Body") as Node2D
+	body_ref = find_child("Body")  # Variant — dynamic dispatch to the CharacterBody script
+	# Sticky facing starts at right; rebuild() switches it when movement flips.
+	body_facing = 1
 
 	# Add collision shape for Area2D projectile detection
 	var collision := CollisionShape2D.new()
@@ -93,14 +96,17 @@ func _physics_process(delta: float) -> void:
 	# Keep the player inside the map — no walking off into the void.
 	var margin := 18.0  # player collision radius
 	global_position = global_position.clamp(Vector2(margin, margin), MapConfig.MAP_SIZE - Vector2(margin, margin))
-	# Quarter-view lean: keep the body front-facing but tilt it slightly toward
-	# the horizontal movement direction (not a full side profile) so left/right
-	# travel reads at a glance. Smoothly returns to upright when idle.
-	if body_node != null and is_instance_valid(body_node):
-		var target := 0.0
-		if velocity.length() > 1.0:
-			target = clampf(velocity.normalized().x * 0.22, -0.25, 0.25)
-		body_node.rotation = lerpf(body_node.rotation, target, minf(1.0, delta * 12.0))
+	# Directional appearance: the Body is drawn separately for left-moving vs right-moving
+	# travel (head features shift toward the movement side, weapon rides on the leading edge).
+	# Rebuild only when the horizontal direction flips — not every frame. Threshold avoids flapping
+	# on near-vertical movement; sticky facing is kept otherwise.
+	if body_ref != null and is_instance_valid(body_ref):
+		var speed := velocity.length()
+		if speed > 1.0:
+			var nx := velocity.x / speed
+			if absf(nx) > 0.35 and int(sign(nx)) != body_facing:
+				body_facing = int(sign(nx))
+				body_ref.rebuild(body_facing)
 	if _dash_cooldown_left > 0.0:
 		_dash_cooldown_left -= delta
 

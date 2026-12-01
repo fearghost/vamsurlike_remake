@@ -8,8 +8,24 @@ extends Node2D
 @export var character: CharacterData = null
 
 
-func setup(data: CharacterData) -> void:
+var _facing := 1   # sticky movement direction the figure was built for (-1 left / +1 right)
+
+
+func setup(data: CharacterData, facing := 1) -> void:
 	character = data
+	_facing = facing if facing != 0 else 1
+
+
+## Rebuilds the figure with a new directional appearance — used when the player's
+## horizontal movement direction flips (left-moving vs right-moving look).
+func rebuild(facing := 1) -> void:
+	if character == null:
+		return
+	_facing = facing if facing != 0 else 1
+	for child in get_children():
+		remove_child(child)
+		child.free()
+	_build(character, _facing)
 
 
 static func load_character(id: String) -> CharacterData:
@@ -36,7 +52,7 @@ func _ready() -> void:
 	if get_child_count() > 0:
 		return  # already built (e.g. declared in a .tscn) — do not duplicate
 	var data := character if character != null else load_character("female_knight")
-	_build(data)
+	_build(data, _facing)
 
 
 func _ellipse_polygon(rx: float, ry: float, segments: int = 20) -> PackedVector2Array:
@@ -57,7 +73,9 @@ func _add_poly(parent: Node2D, polygon: PackedVector2Array, color: Color, pos: V
 	return p
 
 
-func _build(data: CharacterData) -> void:
+func _build(data: CharacterData, facing := 1) -> void:
+	var hx := facing * 2.5   # head features shift toward the movement direction (slight turn, not full profile)
+	var fx := facing * 2.0   # face/visor details shift slightly less
 	# Ground shadow — light from upper-left, so the shadow falls lower-right and peeks out below the base
 	var shadow := Polygon2D.new()
 	shadow.polygon = _ellipse_polygon(15.0, 6.0)
@@ -98,31 +116,31 @@ func _build(data: CharacterData) -> void:
 		var helm := Polygon2D.new()
 		helm.polygon = _ellipse_polygon(6.5, 6.0)
 		helm.color = data.helmet_color
-		helm.position = Vector2(0, -14.5)
+		helm.position = Vector2(hx, -14.5)
 		add_child(helm)
 		# Visor slit — horizontal dark band across the face area
 		var visor := PackedVector2Array([
-			Vector2(-4.6, -14.8), Vector2(4.6, -14.8), Vector2(3.8, -12.9), Vector2(-3.8, -12.9),
+			Vector2(-4.6 + fx, -14.8), Vector2(4.6 + fx, -14.8), Vector2(3.8 + fx, -12.9), Vector2(-3.8 + fx, -12.9),
 		])
 		_add_poly(self, visor, Color(0.02, 0.02, 0.03, 1))
 		# Helmet sheen — small bright arc upper-left of the dome
 		var sheen := Polygon2D.new()
 		sheen.polygon = _ellipse_polygon(2.6, 1.8)
 		sheen.color = Color(0.55, 0.56, 0.62, 1)
-		sheen.position = Vector2(-2.4, -17.3)
+		sheen.position = Vector2(-2.4 + fx, -17.3)
 		add_child(sheen)
 	else:
 		# Head — skin tone with hair (female look: visible locks past the shoulders)
 		var head := Polygon2D.new()
 		head.polygon = _ellipse_polygon(6.0, 5.5)
 		head.color = data.skin_color
-		head.position = Vector2(0, -14.5)
+		head.position = Vector2(hx, -14.5)
 		add_child(head)
 
 		var hair := PackedVector2Array([
-			Vector2(-6.0, -15.5), Vector2(-4.5, -20.5), Vector2(0, -21.5),
-			Vector2(4.5, -20.5), Vector2(6.0, -15.5), Vector2(3.5, -17.5),
-			Vector2(-3.5, -17.5),
+			Vector2(-6.0 + hx, -15.5), Vector2(-4.5 + hx, -20.5), Vector2(0 + hx, -21.5),
+			Vector2(4.5 + hx, -20.5), Vector2(6.0 + hx, -15.5), Vector2(3.5 + hx, -17.5),
+			Vector2(-3.5 + hx, -17.5),
 		])
 		_add_poly(self, hair, data.hair_color)
 
@@ -130,33 +148,39 @@ func _build(data: CharacterData) -> void:
 			# Side locks — two strands hanging down past the shoulders (in front of the cape edges)
 			for side in [-1, 1]:
 				var lock := PackedVector2Array([
-					Vector2(side * 5.0, -15.0), Vector2(side * 8.5, -13.0),
-					Vector2(side * 7.0, -3.0), Vector2(side * 4.5, -6.0),
+					Vector2(side * 5.0 + fx, -15.0), Vector2(side * 8.5 + fx, -13.0),
+					Vector2(side * 7.0 + fx, -3.0), Vector2(side * 4.5 + fx, -6.0),
 				])
 				_add_poly(self, lock, data.hair_color)
 
 		# Headband across the forehead — reads as a knight's headband over the hairline
 		var band := PackedVector2Array([
-			Vector2(-5.0, -18.5), Vector2(5.0, -18.5), Vector2(4.2, -16.8), Vector2(-4.2, -16.8),
+			Vector2(-5.0 + hx, -18.5), Vector2(5.0 + hx, -18.5), Vector2(4.2 + hx, -16.8), Vector2(-4.2 + hx, -16.8),
 		])
 		_add_poly(self, band, data.band_color)
 
-	# Sword held at the figure's right edge — handle near the hand, guard, then blade down past the feet
+	# Sword held at the figure's leading edge — handle near the hand, guard, then blade down past the feet.
+	# The arm group is mirrored (scale x=-1) when moving left so the weapon rides on the leading side;
+	# no rotation on the group, so negative scale is safe and mirrors cleanly around the body origin.
+	var arm := Node2D.new()
+	arm.name = "SwordArm"
+	arm.scale = Vector2(facing, 1)
+	add_child(arm)
 	var grip := PackedVector2Array([
 		Vector2(11.5, -3.0), Vector2(17.0, -3.0), Vector2(16.6, 5.5), Vector2(12.0, 5.5),
 	])
-	_add_poly(self, grip, Color(0.24, 0.18, 0.14, 1))
+	_add_poly(arm, grip, Color(0.24, 0.18, 0.14, 1))
 	var guard := PackedVector2Array([
 		Vector2(8.5, 5.0), Vector2(19.5, 5.0), Vector2(19.5, 9.0), Vector2(8.5, 9.0),
 	])
-	_add_poly(self, guard, data.sword_guard_color)
+	_add_poly(arm, guard, data.sword_guard_color)
 	var blade := PackedVector2Array([
 		Vector2(10.6, 9.0), Vector2(17.4, 9.0), Vector2(15.7, 33.5),
 		Vector2(14.0, 38.5), Vector2(12.3, 33.5),
 	])
-	_add_poly(self, blade, data.sword_blade_color)
+	_add_poly(arm, blade, data.sword_blade_color)
 	# Center ridge — thin lighter stripe down the blade (reads as a polished edge)
 	var ridge := PackedVector2Array([
 		Vector2(13.4, 10.0), Vector2(14.6, 10.0), Vector2(14.3, 32.5), Vector2(13.7, 32.5),
 	])
-	_add_poly(self, ridge, data.sword_blade_color.lightened(0.30))
+	_add_poly(arm, ridge, data.sword_blade_color.lightened(0.30))
