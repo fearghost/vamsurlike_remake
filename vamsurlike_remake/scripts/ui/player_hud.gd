@@ -44,13 +44,21 @@ func _ready() -> void:
 
 	# Build the dash button (혼) — a separate control that appears only once the
 	# skill is picked; it shows the cooldown countdown while waiting and turns
-	# bright when ready. Sits top-right so it never overlaps the joystick
-	# (bottom-right) or the stage label (top-left).
+	# bright when ready. Anchored to the bottom-right corner with margins so it
+	# stays inside the screen at any aspect ratio (fixed pixel position was being
+	# clipped by edge UI). The joystick idle hint is bottom-LEFT, so no overlap.
 	dash_button = Button.new()
 	dash_button.name = "DashButton"
 	dash_button.text = "혼"
-	dash_button.position = Vector2(1130, 20)
-	dash_button.size = Vector2(130, 56)
+	dash_button.anchor_left = 1.0
+	dash_button.anchor_right = 1.0
+	dash_button.anchor_top = 1.0
+	dash_button.anchor_bottom = 1.0
+	dash_button.offset_left = -154.0   # width 130 + right margin 24
+	dash_button.offset_right = -24.0
+	dash_button.offset_top = -80.0     # height 56 + bottom margin 24
+	dash_button.offset_bottom = -24.0
+	dash_button.custom_minimum_size = Vector2(130, 56)
 	dash_button.visible = false
 	add_child(dash_button)
 	if not dash_button.pressed.is_connected(_on_dash_button_pressed):

@@ -17,9 +17,9 @@ const SKILLS := [
 	{"id": "range_up", "name": "사거리 증가", "desc": "투사체 사거리 +80px"},
 	{"id": "speed_up", "name": "이동속도 증가", "desc": "이동 속도 +25"},
 	{"id": "orbit_projectile", "name": "화염방패", "desc": "주위를 맴도는 화염 오브 (레벨당 +1개)"},
-	{"id": "ring_shot", "name": "원형 투사체", "desc": "전방을 향해 관통하는 고리 — 크기·공격력 증가"},
-	{"id": "flurry", "name": "연속 베기", "desc": "5회 연속 검 휘두르기 · 3레벨마다 방향 추가"},
-	{"id": "dash", "name": "순간 돌진", "desc": "쿨타임이 차면 별도 버튼으로 돌진"},
+	{"id": "ring_shot", "name": "비", "desc": "전방을 향해 관통하는 고리 — 크기·공격력 증가"},
+	{"id": "flurry", "name": "연", "desc": "5회 연속 검 휘두르기 · 3레벨마다 방향 추가"},
+	{"id": "dash", "name": "혼", "desc": "쿨타임이 차면 별도 버튼으로 돌진"},
 	{"id": "cooldown_reduction", "name": "쿨타임 감소", "desc": "모든 스킬 쿨타임 -6% (최대 -50%)"},
 	{"id": "attack_speed", "name": "공격속도 증가", "desc": "기본 투사체 발사 주기 단축"},
 ]

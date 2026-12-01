@@ -11,6 +11,7 @@ extends CharacterBody2D
 
 var current_direction: Vector2 = Vector2.ZERO
 var facing := Vector2.RIGHT   # last non-zero input direction (skills fire forward from here)
+var body_node: Node2D  # quarter-view Body — leaned toward horizontal movement direction
 var is_attacking: bool = false
 var player_stats: Node  # reference to PlayerStats node
 var auto_attack: AutoAttack  # reference to AutoAttack component
@@ -60,6 +61,8 @@ func _ready() -> void:
 			body.setup(data)
 			add_child(body)
 
+	body_node = find_child("Body") as Node2D
+
 	# Add collision shape for Area2D projectile detection
 	var collision := CollisionShape2D.new()
 	var shape := CircleShape2D.new()
@@ -90,6 +93,14 @@ func _physics_process(delta: float) -> void:
 	# Keep the player inside the map — no walking off into the void.
 	var margin := 18.0  # player collision radius
 	global_position = global_position.clamp(Vector2(margin, margin), MapConfig.MAP_SIZE - Vector2(margin, margin))
+	# Quarter-view lean: keep the body front-facing but tilt it slightly toward
+	# the horizontal movement direction (not a full side profile) so left/right
+	# travel reads at a glance. Smoothly returns to upright when idle.
+	if body_node != null and is_instance_valid(body_node):
+		var target := 0.0
+		if velocity.length() > 1.0:
+			target = clampf(velocity.normalized().x * 0.22, -0.25, 0.25)
+		body_node.rotation = lerpf(body_node.rotation, target, minf(1.0, delta * 12.0))
 	if _dash_cooldown_left > 0.0:
 		_dash_cooldown_left -= delta
 

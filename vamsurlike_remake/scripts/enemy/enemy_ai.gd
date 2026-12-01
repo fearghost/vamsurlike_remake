@@ -4,6 +4,7 @@ extends CharacterBody2D
 @export var enemy_data: EnemyData
 var current_pattern: String = "chase"
 var player_ref: Node2D
+var _sprite: Node2D  # built body (Sprite) — leaned toward movement direction
 
 @export var move_speed: float = 80.0
 
@@ -204,6 +205,7 @@ func _ready() -> void:
 			_build_spear(body)
 
 		add_child(body)
+		_sprite = body
 
 	# Add collision shape if the scene doesn't provide one
 	if not _has_collision_shape():
@@ -238,6 +240,15 @@ func _physics_process(delta: float) -> void:
 	# Keep enemies inside the map — charge state can push past the edge.
 	var margin := 16.0
 	global_position = global_position.clamp(Vector2(margin, margin), MapConfig.MAP_SIZE - Vector2(margin, margin))
+
+	# Quarter-view lean: keep the body front-facing but tilt it slightly toward
+	# the horizontal movement direction (not a full side profile) so left/right
+	# travel reads at a glance. Smoothly returns to upright when idle.
+	if _sprite != null and is_instance_valid(_sprite):
+		var target := 0.0
+		if velocity.length() > 1.0:
+			target = clampf(velocity.normalized().x * 0.22, -0.25, 0.25)
+		_sprite.rotation = lerpf(_sprite.rotation, target, minf(1.0, delta * 12.0))
 
 	# Contact damage is distance-based (enemies no longer physically collide
 	# with the player — mask 0) so chasing enemies pass through without sticking.
@@ -499,54 +510,105 @@ func _build_shield_sword(body: Node2D) -> void:
 
 func _build_boss(body: Node2D) -> void:
 	# Blood-red giant mechanical suit holding a red lance — the stage boss.
+	# Hourglass silhouette (wide chest / narrow waist / flared hips) + a flowing
+	# dark-red cape behind everything for drama.
 	var shadow := Polygon2D.new()
 	shadow.polygon = _ellipse_polygon(19.0, 7.5)
 	shadow.color = Color(0, 0, 0, 0.34)
-	shadow.position = Vector2(4, 11)
+	shadow.position = Vector2(4, 13)
 	body.add_child(shadow)
 
-	# Legs — armored mechanical feet peeking below the suit
+	# Cape — dark red flowing behind the suit, drawn first so it sits under everything
+	var cape := PackedVector2Array([
+		Vector2(-11.0, -10.0), Vector2(11.0, -10.0),
+		Vector2(15.5, 8.0), Vector2(12.0, 21.0), Vector2(6.0, 17.5),
+		Vector2(0.0, 22.5), Vector2(-6.0, 17.5), Vector2(-12.0, 21.0),
+		Vector2(-15.5, 8.0),
+	])
+	var cape_poly := Polygon2D.new()
+	cape_poly.polygon = cape
+	cape_poly.color = Color(0.42, 0.06, 0.08, 1)   # dark blood-red cape
+	body.add_child(cape_poly)
+	var cape_shade := PackedVector2Array([
+		Vector2(-8.5, -9.0), Vector2(8.5, -9.0),
+		Vector2(12.0, 7.0), Vector2(9.5, 17.5), Vector2(4.5, 14.5),
+		Vector2(0.0, 18.5), Vector2(-4.5, 14.5), Vector2(-9.5, 17.5),
+		Vector2(-12.0, 7.0),
+	])
+	var cape_shade_poly := Polygon2D.new()
+	cape_shade_poly.polygon = cape_shade
+	cape_shade_poly.color = Color(0.28, 0.04, 0.05, 1)   # darker inner fold of the cape
+	body.add_child(cape_shade_poly)
+
+	# Legs — armored mechanical feet peeking below the suit (below the hip plate)
 	for side in [-1, 1]:
 		var leg := Polygon2D.new()
 		leg.polygon = _ellipse_polygon(5.0, 6.5)
 		leg.color = Color(0.16, 0.05, 0.06, 1)   # near-black armored boots
-		leg.position = Vector2(side * 7.0, 8.0)
+		leg.position = Vector2(side * 7.0, 12.0)
 		body.add_child(leg)
 
-	# Torso — layered blood-red mechanical plates (wide flattened ellipse reads as viewed from above at an angle)
-	var torso := Polygon2D.new()
-	torso.polygon = _ellipse_polygon(17.0, 13.5)
-	torso.color = Color(0.46, 0.07, 0.09, 1)   # blood-red armored body
-	torso.position = Vector2(0, -3)
-	body.add_child(torso)
-	# Steel rim highlight — upper-left light source
+	# Torso — hourglass mechanical plates: wide chest -> narrow waist -> flared hips
+	var chest := Polygon2D.new()
+	chest.polygon = _ellipse_polygon(17.0, 8.5)
+	chest.color = Color(0.46, 0.07, 0.09, 1)   # blood-red armored chest plate
+	chest.position = Vector2(0, -7.0)
+	body.add_child(chest)
+	# Steel rim highlight — upper-left light source on the chest
 	var hi := Polygon2D.new()
-	hi.polygon = _ellipse_polygon(8.5, 6.5)
+	hi.polygon = _ellipse_polygon(8.5, 6.0)
 	hi.color = Color(0.62, 0.14, 0.15, 1)   # brighter red sheen on the upper-left plate
-	hi.position = Vector2(-4.5, -7.5)
+	hi.position = Vector2(-4.5, -10.5)
 	body.add_child(hi)
-	# Rivets around the lower rim — mechanical detailing
-	for i in range(6):
-		var a := lerpf(0.35, PI - 0.35, float(i) / 5.0)
-		var rx := cos(a) * 13.5
-		var ry := sin(a) * 10.5 + (-3.0)
+
+	# Waist — narrow mechanical band (the thin middle of the hourglass)
+	var waist := Polygon2D.new()
+	waist.polygon = _ellipse_polygon(9.0, 4.5)
+	waist.color = Color(0.30, 0.05, 0.06, 1)   # dark red narrow waist band
+	waist.position = Vector2(0, 1.0)
+	body.add_child(waist)
+	# Waist slits — horizontal mechanical vent lines across the narrow band
+	for i in range(3):
+		var slit := Polygon2D.new()
+		slit.polygon = PackedVector2Array([
+			Vector2(-6.5, -1.0 + float(i) * 2.4), Vector2(6.5, -1.0 + float(i) * 2.4),
+			Vector2(6.5, 0.2 + float(i) * 2.4), Vector2(-6.5, 0.2 + float(i) * 2.4),
+		])
+		slit.color = Color(0.12, 0.03, 0.04, 1)   # dark vent slits
+		slit.position = Vector2(0, 1.0)
+		body.add_child(slit)
+	# Brass rivets along the waist band rim — mechanical detailing on the narrow part
+	for i in range(5):
+		var rx := lerpf(-6.5, 6.5, float(i) / 4.0)
 		var rivet := Polygon2D.new()
-		rivet.polygon = _ellipse_polygon(1.4, 1.4)
+		rivet.polygon = _ellipse_polygon(1.3, 1.3)
 		rivet.color = Color(0.85, 0.55, 0.20, 1)   # brass rivets
-		rivet.position = Vector2(rx, ry)
+		rivet.position = Vector2(rx, 4.6)
 		body.add_child(rivet)
 
-	# Shoulders — two heavy pauldrons on either side of the neck
+	# Hips — flared mechanical plate below the narrow waist
+	var hips := Polygon2D.new()
+	hips.polygon = _ellipse_polygon(13.5, 6.5)
+	hips.color = Color(0.40, 0.06, 0.07, 1)   # darker red hip plate
+	hips.position = Vector2(0, 7.5)
+	body.add_child(hips)
+	var hips_hi := Polygon2D.new()
+	hips_hi.polygon = _ellipse_polygon(6.0, 3.4)
+	hips_hi.color = Color(0.55, 0.12, 0.13, 1)   # red sheen on the hip rim
+	hips_hi.position = Vector2(-3.5, 5.5)
+	body.add_child(hips_hi)
+
+	# Shoulders — two heavy pauldrons on either side of the neck (on chest level)
 	for side in [-1, 1]:
 		var shoulder := Polygon2D.new()
 		shoulder.polygon = _ellipse_polygon(5.5, 4.5)
 		shoulder.color = Color(0.30, 0.06, 0.07, 1)   # dark red pauldron
-		shoulder.position = Vector2(side * 13.5, -9.5)
+		shoulder.position = Vector2(side * 13.5, -10.5)
 		body.add_child(shoulder)
 		var shoulder_hi := Polygon2D.new()
 		shoulder_hi.polygon = _ellipse_polygon(2.4, 1.8)
 		shoulder_hi.color = Color(0.55, 0.16, 0.17, 1)   # red sheen on the pauldron rim
-		shoulder_hi.position = Vector2(side * 13.5 - 1.5, -11.0)
+		shoulder_hi.position = Vector2(side * 13.5 - 1.5, -12.0)
 		body.add_child(shoulder_hi)
 
 	# Head — angular mechanical helmet with a glowing red eye slit
@@ -563,12 +625,12 @@ func _build_boss(body: Node2D) -> void:
 	var core := Polygon2D.new()
 	core.polygon = _ellipse_polygon(3.6, 4.5)
 	core.color = Color(1.00, 0.18, 0.12, 1)   # glowing red chest core
-	core.position = Vector2(0, -4.5)
+	core.position = Vector2(0, -7.5)
 	body.add_child(core)
 	var core_glow := Polygon2D.new()
 	core_glow.polygon = _ellipse_polygon(6.0, 7.0)
 	core_glow.color = Color(1.00, 0.22, 0.14, 0.30)   # soft red halo around the core
-	core_glow.position = Vector2(0, -4.5)
+	core_glow.position = Vector2(0, -7.5)
 	body.add_child(core_glow)
 	body.move_child(core, body.get_child_count() - 1)
 

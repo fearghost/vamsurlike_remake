@@ -15,9 +15,13 @@ extends Area2D
 var velocity: Vector2 = Vector2.ZERO
 
 const LIFETIME := 3.5   # safety net — the screen-edge check normally destroys it first
+const FLATTEN := 0.55    # quarter-view ground compression — ring lies flat on the floor plane
+const LOBE_COUNT := 6    # thick/thin lobes around the circumference
+const SPIN_SPEED := 2.8  # rad/s — internal spin for a rotating feel
 var _lifetime: float = LIFETIME
 var _hit_bodies: Array = []
 var _visual: Node2D = null
+var _spinner: Node2D = null
 
 
 func _ready() -> void:
@@ -43,7 +47,8 @@ func _ready() -> void:
 func launch(direction: Vector2) -> void:
 	var dir := direction.normalized() if direction.length() > 0.001 else Vector2.RIGHT
 	velocity = dir * speed
-	rotation = velocity.angle()
+	# No root rotation — the flattened ellipse must stay screen-aligned (quarter view),
+	# regardless of travel direction. The internal spinner provides the motion cue.
 	_lifetime = LIFETIME
 	_hit_bodies.clear()
 
@@ -54,8 +59,10 @@ func _physics_process(delta: float) -> void:
 	position += velocity * delta
 	var t := Time.get_ticks_msec() / 1000.0
 	if _visual != null and is_instance_valid(_visual):
-		var s := 1.0 + 0.10 * sin(t * 8.0)
-		_visual.scale = Vector2(s, s)
+		var s := 1.0 + 0.08 * sin(t * 8.0)
+		_visual.scale = Vector2(s, s * FLATTEN)
+	if _spinner != null and is_instance_valid(_spinner):
+		_spinner.rotation += delta * SPIN_SPEED
 	_lifetime -= delta
 	if _lifetime <= 0.0:
 		_destroy()
@@ -92,20 +99,42 @@ func _destroy() -> void:
 		queue_free()
 
 
-## Donut profile — outer translucent band + bright inner ring, built in code.
+## Thick/thin lobes alternating around the circumference — two layers out of phase so
+## their thick and thin parts cross each other, giving a beating, rotating feel. The whole
+## spinner rotates over time; the parent is flattened for the quarter-view look.
 func _build_ring(parent: Node2D, r: float) -> void:
+	var spinner := Node2D.new()
+	spinner.name = "Spinner"
+	parent.add_child(spinner)
+	_spinner = spinner
+
+	# Outer glow layer — translucent, wide lobes.
 	var outer := Polygon2D.new()
-	outer.polygon = _donut_polygon(r, r * 0.62, 28)
+	outer.polygon = _lobe_polygon(r * 0.95, 0.28, LOBE_COUNT, 0.0, r * 0.55)
 	outer.color = Color(source_color.r, source_color.g, source_color.b, 0.22)
-	parent.add_child(outer)
+	spinner.add_child(outer)
+	# Bright core layer — out of phase with the glow so thick/thin parts cross.
 	var mid := Polygon2D.new()
-	mid.polygon = _donut_polygon(r * 0.82, r * 0.55, 28)
+	mid.polygon = _lobe_polygon(r * 0.82, 0.20, LOBE_COUNT, PI, r * 0.62)
 	mid.color = Color(source_color.r, source_color.g, source_color.b, 0.95)
-	parent.add_child(mid)
+	spinner.add_child(mid)
+	# Thin bright center ring — static reference so the hole reads as a hole.
 	var core := Polygon2D.new()
-	core.polygon = _donut_polygon(r * 0.70, r * 0.60, 28)
+	core.polygon = _donut_polygon(r * 0.50, r * 0.40, 28)
 	core.color = source_color.lightened(0.45)
-	parent.add_child(core)
+	spinner.add_child(core)
+
+
+func _lobe_polygon(r_out_base: float, amp: float, lobes: int, phase: float, inner: float, segments: int = 96) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in range(segments + 1):
+		var a := TAU * float(i) / float(segments)
+		var r_out := r_out_base * (1.0 + amp * cos(lobes * a + phase))
+		pts.append(Vector2(cos(a) * r_out, sin(a) * r_out))
+	for i in range(segments, -1, -1):
+		var a := TAU * float(i) / float(segments)
+		pts.append(Vector2(cos(a) * inner, sin(a) * inner))
+	return pts
 
 
 func _donut_polygon(r_out: float, r_in: float, segments: int = 24) -> PackedVector2Array:

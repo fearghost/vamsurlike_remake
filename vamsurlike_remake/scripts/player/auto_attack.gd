@@ -36,6 +36,7 @@ var _flurry_timer: Timer = null
 var _flurry_active := false
 var _flurry_swings_left := 0
 var _flurry_tick := 0.0
+var _flurry_swing_index := 0   # which of the 5 swings this is (for alternating trail side)
 
 
 func _ready() -> void:
@@ -348,7 +349,7 @@ func _fire_ring_shot(stats: PlayerStats) -> void:
 	var ring := Area2D.new()
 	ring.set_script(script)
 	ring.damage = stats.skill_damage(1.2, 6, level)
-	ring.radius = 12.0 + 4.0 * float(level)   # size grows with level
+	ring.radius = 12.0 + 6.0 * float(level)   # size grows faster with level
 	ring.source_color = _character_basic_color()
 	ring.global_position = parent.global_position
 	get_tree().root.add_child(ring)
@@ -359,9 +360,12 @@ func _fire_ring_shot(stats: PlayerStats) -> void:
 ## 연 — flurry: a burst of consecutive sword swings (5 per cast) in front of the
 ## player, each dealing damage to enemies within range and arc. Directions grow
 ## every 3 levels: L<=2 front only -> L=3..5 front+back -> L>=6 three directions at 120°.
+## Range is fixed (95px); per-direction half-angle grows from ~15° (L1) to ~35°
+## (total ~70°, max level). The 5 swings alternate trail side left/right.
 func _start_flurry_burst(stats: PlayerStats) -> void:
 	_flurry_active = true
 	_flurry_swings_left = 5
+	_flurry_swing_index = 0
 	_flurry_tick = 0.0   # first swing fires immediately
 
 
@@ -388,8 +392,12 @@ func _do_flurry_swing() -> void:
 	else:
 		dirs = [base_angle]
 	var swing_damage := stats.skill_damage(0.7, 4, level)
-	var range := 130.0
-	var arc := 1.15   # ~66° tolerance per direction
+	var range := 95.0   # reduced from 130 — tighter per-direction coverage
+	# Half-angle grows with level: ~15° at L1 up to ~35° (total ~70°) at max level.
+	var arc := lerpf(deg_to_rad(15.0), deg_to_rad(35.0), float(level - 1) / float(PlayerStats.MAX_SKILL_LEVEL - 1))
+	# Alternating trail side across the 5 swings (left/right/left...).
+	var side := 1.0 if _flurry_swing_index % 2 == 0 else -1.0
+	_flurry_swing_index += 1
 	var enemies := get_tree().get_nodes_in_group("enemies")
 	for enemy in enemies:
 		if not is_instance_valid(enemy) or not enemy is Node2D:
@@ -404,28 +412,33 @@ func _do_flurry_swing() -> void:
 					(enemy as Node2D).take_damage(swing_damage)
 				break
 	for d in dirs:
-		_spawn_slash_visual(d)
+		_spawn_slash_visual(d, side, range)
 	_flurry_swings_left -= 1
 	if _flurry_swings_left <= 0:
 		_flurry_active = false
 
 
-## Transient arc-band flash at the player position, rotated to `angle`. Fades by
-## simply being freed after a short lifetime — reads as one quick swing.
-func _spawn_slash_visual(angle: float) -> void:
+## Thin blade-trail sliver at the player position, rotated to `angle` and offset by
+## `side * 0.30 rad` so consecutive swings alternate left/right across the burst. Fades by
+## simply being freed after a short lifetime — reads as one quick thin slash.
+func _spawn_slash_visual(angle: float, side: float, range: float) -> void:
 	var parent := get_parent() as Node2D
 	if parent == null or not is_instance_valid(parent):
 		return
 	var visual := Node2D.new()
 	visual.global_position = parent.global_position
-	visual.rotation = angle
-	var band := Polygon2D.new()
-	band.polygon = _arc_band_polygon(34.0, 120.0, -1.15, 1.15, 14)
-	band.color = Color(1.0, 0.95, 0.75, 0.55)
-	visual.add_child(band)
+	visual.rotation = angle + side * 0.30
+	var trail := Polygon2D.new()
+	trail.polygon = _blade_trail_polygon(range * 0.68, -0.55, 0.55, 9.0)
+	trail.color = Color(1.0, 0.95, 0.75, 0.85)
+	visual.add_child(trail)
+	var glow := Polygon2D.new()
+	glow.polygon = _blade_trail_polygon(range * 0.68, -0.55, 0.55, 16.0)
+	glow.color = Color(1.0, 0.95, 0.75, 0.22)
+	visual.add_child(glow)
 	get_tree().root.add_child(visual)
 	var t := Timer.new()
-	t.wait_time = 0.22
+	t.wait_time = 0.20
 	t.one_shot = true
 	t.autostart = false
 	visual.add_child(t)
@@ -433,12 +446,22 @@ func _spawn_slash_visual(angle: float) -> void:
 	t.start()
 
 
-func _arc_band_polygon(r_in: float, r_out: float, a0: float, a1: float, segments: int = 12) -> PackedVector2Array:
-	var pts := PackedVector2Array()
+## Thin curved sliver along an arc — tapered at both tips (pointed ends), like a blade trail.
+func _blade_trail_polygon(r_center: float, a0: float, a1: float, width: float, segments: int = 24) -> PackedVector2Array:
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
 	for i in range(segments + 1):
-		var a := lerpf(a0, a1, float(i) / float(segments))
-		pts.append(Vector2(cos(a) * r_out, sin(a) * r_out))
-	for i in range(segments, -1, -1):
-		var a := lerpf(a0, a1, float(i) / float(segments))
-		pts.append(Vector2(cos(a) * r_in, sin(a) * r_in))
+		var t := float(i) / float(segments)
+		var a := lerpf(a0, a1, t)
+		var half_w := (width * sin(PI * t)) * 0.5   # taper to zero at both tips
+		var nx := cos(a)
+		var ny := sin(a)
+		var cx := nx * r_center
+		var cy := ny * r_center
+		left.append(Vector2(cx + nx * half_w, cy + ny * half_w))
+		right.append(Vector2(cx - nx * half_w, cy - ny * half_w))
+	var pts := PackedVector2Array()
+	pts.append_array(left)
+	for i in range(right.size() - 1, -1, -1):
+		pts.append(right[i])
 	return pts
