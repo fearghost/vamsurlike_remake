@@ -42,6 +42,7 @@ func _ready() -> void:
 
 	# Build the quarter-view body from the selected character (white/black armor,
 	# held sword) if no child Body exists — flat boxes read as top-down.
+	var built_body: Variant = null
 	if find_child("Body") == null:
 		var char_id := "female_knight"
 		var gm := get_node_or_null("/root/GameManager")
@@ -61,8 +62,12 @@ func _ready() -> void:
 			body.name = "Body"
 			body.setup(data)
 			add_child(body)
+			built_body = body
 
-	body_ref = find_child("Body")  # Variant — dynamic dispatch to the CharacterBody script
+	# Capture the reference directly. Re-searching via find_child() immediately after
+	# add_child() during _ready() can return null — a child added while its parent is
+	# still entering the tree gets deferred readiness, so it isn't in the children list yet.
+	body_ref = built_body if built_body != null else find_child("Body")  # Variant — dynamic dispatch to the CharacterBody script
 	# Sticky facing starts at right; rebuild() switches it when movement flips.
 	body_facing = 1
 
