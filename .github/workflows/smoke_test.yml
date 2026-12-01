@@ -41,6 +41,18 @@ jobs:
           tail -30 probe.log
           exit ${EXIT_CODE}
 
+      - name: Run facing probe (TEMPORARY — player left/right appearance)
+        timeout-minutes: 5
+        run: |
+          set +o pipefail
+          ./Godot_v4.3-stable_linux.x86_64 --headless \
+            --path vamsurlike_remake \
+            -s tests/_facing_probe.gd 2>&1 | tee facing_probe.log
+          EXIT_CODE=${PIPESTATUS[0]}
+          echo "=== Facing probe exit code: ${EXIT_CODE} ==="
+          tail -30 facing_probe.log
+          exit ${EXIT_CODE}
+
       - name: Run smoke test
         timeout-minutes: 10
         run: |
