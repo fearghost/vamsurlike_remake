@@ -26,6 +26,7 @@ var _dash_distance := 640.0
 var _dash_time_left := 0.0
 var _dash_hits: Array = []         # enemies already hit this dash (one hit per enemy per cast)
 var _dash_cooldown_left := 0.0
+var _dash_queued := false   # a tap during cooldown — fires automatically when the skill is ready again
 var _aura: Node2D = null
 
 
@@ -114,6 +115,10 @@ func _physics_process(delta: float) -> void:
 				body_ref.rebuild(body_facing)
 	if _dash_cooldown_left > 0.0:
 		_dash_cooldown_left -= delta
+		if _dash_cooldown_left <= 0.0 and _dash_queued:
+			# Cooldown expired — fire the dash that was tapped while waiting.
+			_dash_queued = false
+			try_dash()
 
 
 func set_input_direction(direction: Vector2) -> void:
@@ -150,7 +155,13 @@ func try_dash() -> bool:
 	if stats == null:
 		return false
 	var level := stats.get_skill_level("dash")
-	if level < 1 or _dash_cooldown_left > 0.0:
+	if level < 1:
+		return false
+	if _dash_cooldown_left > 0.0:
+		# Queue one dash so rapid taps still fire as soon as the skill is ready again —
+		# each press registers instead of being silently swallowed by the cooldown guard.
+		if not _dash_queued:
+			_dash_queued = true
 		return false
 	var dir := current_direction if current_direction.length() > 0.001 else facing
 	if dir.length() < 0.001:
@@ -163,6 +174,7 @@ func try_dash() -> bool:
 	_dash_distance = maxf(vp.x, vp.y) * 0.5 + floori(float(level) / 3.0) * 100.0
 	_dash_time_left = DASH_DURATION
 	_dash_hits.clear()
+	_dash_queued = false   # a new dash starts now — clear any pending queue
 	_dashing = true
 	# The aura turns ON only for the duration of the dash — it is off afterwards.
 	_show_aura(level)

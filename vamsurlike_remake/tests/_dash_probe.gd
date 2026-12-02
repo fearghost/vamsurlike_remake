@@ -63,7 +63,7 @@ func _run() -> void:
 		if r.has_point(center) and (node as Control).mouse_filter != Control.MOUSE_FILTER_IGNORE:
 			covering.append("%s(%s,mf=%d)" % [node.get_path(), node.get_class(), (node as Control).mouse_filter])
 	print("[info] controls covering button center: %s" % str(covering))
-	# Rapid tap test — 5 presses spaced ~40ms apart via direct pressed emit (same path as real input)
+	# Rapid tap test — 5 presses spaced ~40ms apart via direct pressed emit (same path as real input).
 	var pressed_count := [0]
 	var dash_started := [0]
 	var prev_dashing := false
@@ -76,7 +76,19 @@ func _run() -> void:
 			if d and not prev_dashing:
 				dash_started[0] += 1
 			prev_dashing = d
-	print("[info] rapid taps: pressed signals=%d dash starts=%d (5 taps)" % [pressed_count[0], dash_started[0]])
+	print("[info] rapid taps: pressed signals=%d dash starts so far=%d (5 taps)" % [pressed_count[0], dash_started[0]])
+	# Wait for the cooldown to expire — a queued tap should fire automatically.
+	var deadline := Time.get_ticks_msec() + 15000
+	var saw_second_dash := false
+	while Time.get_ticks_msec() < deadline:
+		await process_frame; await process_frame
+		if player != null and is_instance_valid(player):
+			var d := bool(player.get("_dashing")) if player.has_method("try_dash") else false
+			if d and not prev_dashing:
+				dash_started[0] += 1
+				saw_second_dash = true
+			prev_dashing = d
+	print("[info] after cooldown: dash starts total=%d (expect >=2 with queue fix), second auto-fire=%s" % [dash_started[0], str(saw_second_dash)])
 	await process_frame; await process_frame
 	quit(0)
 

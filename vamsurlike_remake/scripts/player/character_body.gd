@@ -159,28 +159,28 @@ func _build(data: CharacterData, facing := 1) -> void:
 		])
 		_add_poly(self, band, data.band_color)
 
-	# Sword held at the figure's leading edge — handle near the hand, guard, then blade down past the feet.
-	# The arm group is mirrored (scale x=-1) when moving left so the weapon rides on the leading side;
-	# no rotation on the group, so negative scale is safe and mirrors cleanly around the body origin.
+	# Sword held forward toward the leading side — same pose as the enemy spearman (enemy_ai.gd _build_spear):
+	# the arm group rides on the leading edge and rotates so the blade points forward; rebuilding with a new
+	# facing flips position/rotation, matching the enemy's _rebuild_facing pattern instead of scale-mirroring.
 	var arm := Node2D.new()
 	arm.name = "SwordArm"
-	arm.scale = Vector2(facing, 1)
+	arm.position = Vector2(facing * 9, -6)
+	arm.rotation = (-0.62 if facing == 1 else PI + 0.62)
 	add_child(arm)
 	var grip := PackedVector2Array([
-		Vector2(11.5, -3.0), Vector2(17.0, -3.0), Vector2(16.6, 5.5), Vector2(12.0, 5.5),
+		Vector2(-3.5, -1.6), Vector2(2.5, -1.6), Vector2(2.5, 1.6), Vector2(-3.5, 1.6),
 	])
 	_add_poly(arm, grip, Color(0.24, 0.18, 0.14, 1))
 	var guard := PackedVector2Array([
-		Vector2(8.5, 5.0), Vector2(19.5, 5.0), Vector2(19.5, 9.0), Vector2(8.5, 9.0),
+		Vector2(2.5, -4.6), Vector2(6.5, -4.6), Vector2(6.5, 4.6), Vector2(2.5, 4.6),
 	])
 	_add_poly(arm, guard, data.sword_guard_color)
 	var blade := PackedVector2Array([
-		Vector2(10.6, 9.0), Vector2(17.4, 9.0), Vector2(15.7, 33.5),
-		Vector2(14.0, 38.5), Vector2(12.3, 33.5),
+		Vector2(6.5, -3.0), Vector2(30.0, -1.4), Vector2(34.5, 0.0), Vector2(30.0, 1.4), Vector2(6.5, 3.0),
 	])
 	_add_poly(arm, blade, data.sword_blade_color)
 	# Center ridge — thin lighter stripe down the blade (reads as a polished edge)
 	var ridge := PackedVector2Array([
-		Vector2(13.4, 10.0), Vector2(14.6, 10.0), Vector2(14.3, 32.5), Vector2(13.7, 32.5),
+		Vector2(7.0, -1.0), Vector2(29.5, -0.6), Vector2(29.5, 0.6), Vector2(7.0, 1.0),
 	])
 	_add_poly(arm, ridge, data.sword_blade_color.lightened(0.30))

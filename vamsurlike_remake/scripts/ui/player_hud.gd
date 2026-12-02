@@ -10,7 +10,7 @@ extends CanvasLayer
 
 var level_label: Label = null
 var xp_bar: TextureProgressBar = null
-var dash_button: Button = null
+var dash_button: CircularButton = null
 
 
 func _ready() -> void:
@@ -42,23 +42,25 @@ func _ready() -> void:
 		if not player_stats.xp_changed.is_connected(update_xp):
 			player_stats.xp_changed.connect(update_xp)
 
-	# Build the dash button (혼) — a separate control that appears only once the
-	# skill is picked; it shows the cooldown countdown while waiting and turns
-	# bright when ready. Anchored to the bottom-right corner with margins so it
-	# stays inside the screen at any aspect ratio (fixed pixel position was being
-	# clipped by edge UI). The joystick idle hint is bottom-LEFT, so no overlap.
-	dash_button = Button.new()
+	# Build the dash button (혼) — a separate round control that appears only once the
+	# skill is picked; it shows the cooldown countdown while waiting and turns bright when ready.
+	# The touchable area matches the drawn circle exactly (see CircularButton), so taps outside
+	# the visible rim are ignored. Anchored to the bottom-right corner with margins so it stays
+	# inside the screen at any aspect ratio (fixed pixel position was being clipped by edge UI).
+	# The joystick idle hint is bottom-LEFT, so no overlap.
+	var dash_radius := 40.0
+	dash_button = CircularButton.new()
 	dash_button.name = "DashButton"
-	dash_button.text = "혼"
+	dash_button.radius = dash_radius
+	dash_button.set_label("혼")
 	dash_button.anchor_left = 1.0
 	dash_button.anchor_right = 1.0
 	dash_button.anchor_top = 1.0
 	dash_button.anchor_bottom = 1.0
-	dash_button.offset_left = -154.0   # width 130 + right margin 24
+	dash_button.offset_left = -(2 * dash_radius + 24.0)   # diameter + right margin
 	dash_button.offset_right = -24.0
-	dash_button.offset_top = -80.0     # height 56 + bottom margin 24
+	dash_button.offset_top = -(2 * dash_radius + 24.0)    # diameter + bottom margin
 	dash_button.offset_bottom = -24.0
-	dash_button.custom_minimum_size = Vector2(130, 56)
 	dash_button.visible = false
 	add_child(dash_button)
 	if not dash_button.pressed.is_connected(_on_dash_button_pressed):
@@ -91,9 +93,11 @@ func _process(_delta: float) -> void:
 		return
 	dash_button.visible = true
 	if controller.dash_ready():
-		dash_button.text = "혼"
+		dash_button.set_label("혼")
+		dash_button.set_ready(true)
 	else:
-		dash_button.text = "%.1f초" % controller.dash_cooldown_left()
+		dash_button.set_label("%.1f초" % controller.dash_cooldown_left())
+		dash_button.set_ready(false)
 
 
 func _on_dash_button_pressed() -> void:

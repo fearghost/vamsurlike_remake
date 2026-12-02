@@ -682,13 +682,16 @@ func _find_sword_arm(player: Node) -> Node2D:
 	return body.find_child("SwordArm", true, false) as Node2D
 
 
-func _wait_for_arm_scale(player: Node, target: float, timeout_ms: int = 500) -> bool:
+func _wait_for_forward_pose(player: Node, facing: int, timeout_ms: int = 500) -> bool:
 	var deadline := Time.get_ticks_msec() + timeout_ms
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		var arm := _find_sword_arm(player)
-		if arm != null and arm.scale.x == target:
-			return true
+		if arm != null and is_instance_valid(arm):
+			# Weapon rides on the leading side (position sign matches facing) and points forward —
+			# cos(rotation) has the same sign as facing, so the blade aims at the movement direction.
+			if arm.position.x * facing > 0.0 and cos(arm.rotation) * facing > 0.5:
+				return true
 	return false
 
 
@@ -707,15 +710,15 @@ func _test_player_facing_appearance() -> void:
 	# LEFT movement must mirror the figure left-facing (and actually rebuild it —
 	# the old Body node is freed and replaced, so lookups must stay fresh).
 	player.set_input_direction(Vector2(-1, 0))
-	if await _wait_for_arm_scale(player, -1.0):
-		passes.append("player mirrors to LEFT on horizontal flip (SwordArm scale.x == -1)")
+	if await _wait_for_forward_pose(player, -1):
+		passes.append("player mirrors to LEFT on horizontal flip (SwordArm forward-held pose with rotation/position mirrored)")
 	else:
 		failures.append("facing: player did NOT mirror to LEFT after left movement — Body never rebuilt or appearance block skipped")
 
 	# RIGHT movement must restore the right-facing appearance.
 	player.set_input_direction(Vector2(1, 0))
-	if await _wait_for_arm_scale(player, 1.0):
-		passes.append("player restores RIGHT appearance on flip back (SwordArm scale.x == +1)")
+	if await _wait_for_forward_pose(player, 1):
+		passes.append("player restores RIGHT appearance on flip back (SwordArm forward-held pose with rotation/position mirrored)")
 	else:
 		failures.append("facing: player did NOT restore RIGHT appearance after flipping back")
 
