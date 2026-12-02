@@ -2,7 +2,7 @@ class_name GroundField
 extends Node2D
 
 
-## Transient AoE ground field dropped by a mage enemy — fire/ice/lightning.
+## Transient AoE ground field dropped by a mage enemy - fire/ice/lightning.
 ## Lays down at the player's position for `duration` seconds; standing inside deals DoT damage per tick.
 ## Fades out over the last FADE_TIME seconds of life and then frees itself.
 ## Visuals are element-specific: fire flickers with rising embers, ice shows slowly rotating crystals,
@@ -14,7 +14,7 @@ const BOLT_REGEN := 0.12         # lightning bolt regeneration interval (seconds
 
 @export var element: String = "fire"        # "fire" | "ice" | "lightning"
 @export var radius: float = 90.0             # field radius in px
-@export var duration: float = 3.5            # active lifetime (seconds) — DoT ticks only while this elapses
+@export var duration: float = 3.5            # active lifetime (seconds) - DoT ticks only while this elapses
 @export var tick_damage: int = 10            # damage per tick
 
 var _elapsed := 0.0
@@ -50,7 +50,7 @@ func setup(p_element: String, p_radius: float, p_duration: float, p_damage: int)
 
 func _ready() -> void:
 	if get_child_count() > 0:
-		return   # already built by setup() — do not duplicate
+		return   # already built by setup() - do not duplicate
 	_build()
 
 
@@ -99,22 +99,22 @@ func _build() -> void:
 	_bolt_angles.clear()
 	var palette := _palette()
 
-	# Soft outer glow — large translucent disc reads as the field's aura
+	# Soft outer glow - large translucent disc reads as the field's aura
 	_glow = Polygon2D.new()
 	_glow.polygon = _annulus(radius * 1.15, radius * 0.55)
 	_glow.color = Color(palette[0], palette[1], palette[2], 0.16)
 	add_child(_glow)
-	# Main disc — translucent fill of the element color
+	# Main disc - translucent fill of the element color
 	_disc = Polygon2D.new()
 	_disc.polygon = _annulus(radius * 0.92, radius * 0.30)
 	_disc.color = Color(palette[0], palette[1], palette[2], 0.26)
 	add_child(_disc)
-	# Rim ring — bright outline that pulses while the field is active
+	# Rim ring - bright outline that pulses while the field is active
 	_rim = Polygon2D.new()
 	_rim.polygon = _annulus(radius, radius * 0.82)
 	_rim.color = Color(palette[0], palette[1], palette[2], 0.85)
 	add_child(_rim)
-	# Hot core — small bright center that breathes (lightning/ice read as "energy" here)
+	# Hot core - small bright center that breathes (lightning/ice read as "energy" here)
 	_core = Polygon2D.new()
 	_core.polygon = _annulus(radius * 0.30, radius * 0.10)
 	_core.color = Color(palette[3], palette[4], palette[5], 0.55)
@@ -129,7 +129,7 @@ func _build() -> void:
 
 
 func _build_fire() -> void:
-	# Rotating ring of flame lobes — triangles pointing outward, pulsing/flickering in update
+	# Rotating ring of flame lobes - triangles pointing outward, pulsing/flickering in update
 	_flame_ring = Node2D.new()
 	add_child(_flame_ring)
 	var count := 12
@@ -151,7 +151,7 @@ func _build_fire() -> void:
 		_flames.append(flame)
 		_flame_phases.append(phase)
 		_flame_speeds.append(speed)
-	# Rising ember dots — small circles that drift upward and fade, then respawn near the center
+	# Rising ember dots - small circles that drift upward and fade, then respawn near the center
 	var ember_count := 6
 	for i in range(ember_count):
 		var ember := Polygon2D.new()
@@ -166,7 +166,7 @@ func _build_fire() -> void:
 
 
 func _build_ice() -> void:
-	# Slowly rotating ring of crystal shards — thin triangles pointing outward
+	# Slowly rotating ring of crystal shards - thin triangles pointing outward
 	_shard_ring = Node2D.new()
 	add_child(_shard_ring)
 	var count := 10
@@ -221,14 +221,11 @@ func _regenerate_bolt(idx: int, bolt: Line2D, angle: float) -> void:
 
 func _palette() -> Array:
 	if element == "ice":
-		return [0.55, 0.80, 1.00,   # glow/disc color — pale ice blue
-		       0.92, 0.97, 1.00]     # core — near-white facets
+		return [0.55, 0.80, 1.00, 0.92, 0.97, 1.00]
 	if element == "lightning":
-		return [0.95, 0.85, 0.35,   # glow/disc color — bright yellow
-		       1.00, 0.99, 0.80]     # core — white-hot trace
+		return [0.95, 0.85, 0.35, 1.00, 0.99, 0.80]
 	# fire (default)
-	return [1.00, 0.42, 0.12,   # glow/disc color — deep orange
-	       1.00, 0.92, 0.45]     # core — hot yellow
+	return [1.00, 0.42, 0.12, 1.00, 0.92, 0.45]
 
 
 # --- gameplay -----------------------------------------------------------------------
@@ -281,13 +278,13 @@ func _update_fire(delta: float, t: float) -> void:
 		var c := flame.color
 		c.a = clampf(0.55 + 0.40 * sin(t * speed * 2.3 + phase), 0.15, 1.0)
 		flame.color = c
-	# Rising embers — drift up and fade; respawn near the center when spent
+	# Rising embers - drift up and fade; respawn near the center when spent
 	for i in range(_embers.size()):
 		var ember := _embers[i]
 		if not is_instance_valid(ember):
 			continue
 		var pos := ember.position
-		pos.y -= _ember_speeds[i] * delta
+		pos = Vector2(pos.x, pos.y - _ember_speeds[i] * delta)
 		ember.position = pos
 		var c2 := ember.color
 		c2.a = clampf(c2.a - delta * 0.9, 0.0, 1.0)
@@ -299,7 +296,7 @@ func _update_fire(delta: float, t: float) -> void:
 			c3 := ember.color
 			c3.a = 0.9
 			ember.color = c3
-	# Disc/glow flicker — burning feel, not a steady wash
+	# Disc/glow flicker - burning feel, not a steady wash
 	if _disc != null:
 		var dc := _disc.color
 		dc.a = 0.20 + 0.10 * sin(t * 11.0) + 0.04 * sin(t * 23.0)
@@ -332,7 +329,7 @@ func _update_ice(delta: float, t: float) -> void:
 		var c := shard.color
 		c.a = 0.62 + 0.25 * sin(t * 1.8 + phase)
 		shard.color = c
-	# Slow gentle breathing on the field itself — cold and calm, not flickering
+	# Slow gentle breathing on the field itself - cold and calm, not flickering
 	if _disc != null:
 		var dc := _disc.color
 		dc.a = 0.24 + 0.06 * sin(t * 2.2)
@@ -352,7 +349,7 @@ func _update_ice(delta: float, t: float) -> void:
 
 
 func _update_lightning(delta: float, t: float) -> void:
-	# Regenerate jagged bolts on a short timer — crackling feel
+	# Regenerate jagged bolts on a short timer - crackling feel
 	_bolt_timer -= delta
 	if _bolt_timer <= 0.0:
 		_bolt_timer = BOLT_REGEN
@@ -360,7 +357,7 @@ func _update_lightning(delta: float, t: float) -> void:
 			var bolt := _bolts[i]
 			if is_instance_valid(bolt):
 				_regenerate_bolt(i, bolt, _bolt_angles[i] + randf() * 0.15 - 0.075)
-	# Fast flashing core and rim — electric crackle
+	# Fast flashing core and rim - electric crackle
 	if _core != null:
 		var cc := _core.color
 		cc.a = 0.45 + 0.40 * abs(sin(t * 24.0))
