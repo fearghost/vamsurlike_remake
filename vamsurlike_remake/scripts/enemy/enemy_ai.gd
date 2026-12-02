@@ -434,7 +434,9 @@ func _spawn_ground_field(direction: Vector2) -> void:
 	var base_dmg: int = 10
 	if enemy_data != null:
 		base_dmg = enemy_data.attack
-	var tick_dmg := max(1, int(base_dmg * 0.3))
+	var tick_dmg: int = int(base_dmg * 0.3)
+	if tick_dmg < 1:
+		tick_dmg = 1
 	field.setup(element, 90.0, 3.5, tick_dmg)
 	var container := get_tree().current_scene
 	if container == null:
