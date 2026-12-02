@@ -17,6 +17,9 @@ extends SceneTree
 ##   6. Verify auto-attack actually fires a live projectile (in-tree, moving)
 ##      and that collision layers keep enemies from physically blocking the
 ##      player (the "stuck on contact / no attack effect" on-device bugs).
+##   10. Verify the player Body rebuilds its directional appearance when horizontal
+##       movement direction flips left/right (regression for a null body_ref that
+##       made the appearance block skip rebuild() forever).
 ##
 ## Exit code: 0 = all pass, 1 = at least one failure.
 
@@ -59,6 +62,7 @@ func _run_tests() -> void:
 	await _test_camera_keeps_player_in_view()
 	await _test_wave_respawns_enemies()
 	await _test_pooled_projectile_released_from_tree()
+	await _test_player_facing_appearance()
 	_print_summary()
 
 
@@ -664,6 +668,59 @@ func _test_pooled_projectile_released_from_tree() -> void:
 		failures.append("pool release: projectile still in the tree 4s after firing — release_object does not remove it (dead bullets keep flying/colliding)")
 		printerr("[FAIL] pool release: projectile still in tree")
 	await process_frame
+
+
+## Phase 10: player left/right facing appearance. The Body must rebuild its
+## directional figure when horizontal movement direction flips (left ↔ right).
+## Regression for the bug where body_ref was captured via find_child() immediately
+## after add_child() inside _ready() — deferred readiness made it null, so the
+## appearance block skipped rebuild() forever and the player never mirrored.
+func _find_sword_arm(player: Node) -> Node2D:
+	var body := player.find_child("Body", true, false) as Node2D
+	if body == null:
+		return null
+	return body.find_child("SwordArm", true, false) as Node2D
+
+
+func _wait_for_arm_scale(player: Node, target: float, timeout_ms: int = 500) -> bool:
+	var deadline := Time.get_ticks_msec() + timeout_ms
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+		var arm := _find_sword_arm(player)
+		if arm != null and arm.scale.x == target:
+			return true
+	return false
+
+
+func _test_player_facing_appearance() -> void:
+	print("--- Phase 10: player left/right facing appearance ---")
+	var cs := current_scene
+	if cs == null or not cs.name.to_lower().contains("combat"):
+		failures.append("facing: combat scene not active (Phase 3 failed) — skipped")
+		return
+
+	var player := cs.get_node_or_null("Player")
+	if player == null:
+		failures.append("facing: Player missing from combat scene")
+		return
+
+	# LEFT movement must mirror the figure left-facing (and actually rebuild it —
+	# the old Body node is freed and replaced, so lookups must stay fresh).
+	player.set_input_direction(Vector2(-1, 0))
+	if await _wait_for_arm_scale(player, -1.0):
+		passes.append("player mirrors to LEFT on horizontal flip (SwordArm scale.x == -1)")
+	else:
+		failures.append("facing: player did NOT mirror to LEFT after left movement — Body never rebuilt or appearance block skipped")
+
+	# RIGHT movement must restore the right-facing appearance.
+	player.set_input_direction(Vector2(1, 0))
+	if await _wait_for_arm_scale(player, 1.0):
+		passes.append("player restores RIGHT appearance on flip back (SwordArm scale.x == +1)")
+	else:
+		failures.append("facing: player did NOT restore RIGHT appearance after flipping back")
+
+	# Reset so no later phase sees a stale input direction.
+	player.set_input_direction(Vector2.ZERO)
 
 
 func _print_summary() -> void:
