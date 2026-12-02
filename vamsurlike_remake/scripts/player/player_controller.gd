@@ -35,7 +35,7 @@ var _dash_queued := false   # a tap during cooldown — fires automatically when
 var _aura: Node2D = null
 # Afterimage trail — translucent copies of the body left at each position during the dash.
 # They persist while moving and fade away once the move ends, giving a fast-move streak feel.
-var _dash_ghosts: Array = []
+var _dash_ghosts: Array[Node2D] = []   # typed so indexing infers Node2D (no Variant warnings)
 var _ghost_timer := 0.0
 
 
@@ -270,7 +270,7 @@ func _update_dash_ghosts(delta: float) -> void:
 		return   # ghosts persist while moving; they vanish only once the move ends
 	var i := 0
 	while i < _dash_ghosts.size():
-		var g = _dash_ghosts[i]
+		var g := _dash_ghosts[i]
 		if not is_instance_valid(g):
 			_dash_ghosts.remove_at(i)
 			continue
