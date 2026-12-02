@@ -792,7 +792,6 @@ func _test_spirit_skill_button() -> void:
 		failures.append("spirit button accepted a corner tap — touch area is larger than the drawn circle")
 
 	# Rapid taps must register instead of being swallowed by the dash guard.
-	var before := pressed_count[0]
 	btn.emit_signal("pressed")   # first tap starts a dash (skill level >= 1, not on cooldown)
 	await process_frame
 	var started := bool(player.get("_dashing")) if player.has_method("try_dash") else false
