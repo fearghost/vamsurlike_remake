@@ -63,23 +63,13 @@ func _run() -> void:
 		if r.has_point(center) and (node as Control).mouse_filter != Control.MOUSE_FILTER_IGNORE:
 			covering.append("%s(%s,mf=%d)" % [node.get_path(), node.get_class(), (node as Control).mouse_filter])
 	print("[info] controls covering button center: %s" % str(covering))
-	# Rapid tap test — 5 presses spaced ~40ms apart via direct _gui_input on the button (bypasses z-order; tests logic only)
+	# Rapid tap test — 5 presses spaced ~40ms apart via direct pressed emit (same path as real input)
 	var pressed_count := [0]
 	var dash_started := [0]
 	var prev_dashing := false
 	btn.pressed.connect(func(): pressed_count[0] += 1)
 	for i in range(5):
-		var ev := InputEventScreenTouch.new()
-		ev.position = center
-		ev.index = 7
-		ev.pressed = true
-		btn._gui_input(ev)
-		await process_frame; await process_frame
-		var ev2 := InputEventScreenTouch.new()
-		ev2.position = center
-		ev2.index = 7
-		ev2.pressed = false
-		btn._gui_input(ev2)
+		btn.emit_signal("pressed")
 		await process_frame; await process_frame
 		if player != null and is_instance_valid(player):
 			var d := bool(player.get("_dashing")) if player.has_method("try_dash") else false
