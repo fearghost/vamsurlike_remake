@@ -12,7 +12,7 @@ signal pressed
 @export var disabled_color: Color = Color(0.42, 0.44, 0.52, 0.75)   # on cooldown — dimmed gray
 
 var _label := "혼"
-var _ready := true
+var _is_ready := true
 var _text_label: Label = null
 
 
@@ -41,9 +41,9 @@ func set_label(text: String) -> void:
 
 
 func set_ready(is_ready: bool) -> void:
-	if _ready == is_ready:
+	if _is_ready == is_ready:
 		return
-	_ready = is_ready
+	_is_ready = is_ready
 	queue_redraw()
 
 
@@ -72,5 +72,5 @@ func _draw() -> void:
 	# Outer ring — thin light rim so the circle reads against the dark background
 	draw_circle(center, radius, Color(1.0, 1.0, 1.0, 0.35))
 	# Inner fill — bright when ready, dimmed while on cooldown
-	var fill := fill_color if _ready else disabled_color
+	var fill := fill_color if _is_ready else disabled_color
 	draw_circle(center, radius - 4.0, fill)
