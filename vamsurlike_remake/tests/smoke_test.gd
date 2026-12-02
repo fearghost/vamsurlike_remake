@@ -20,6 +20,9 @@ extends SceneTree
 ##   10. Verify the player Body rebuilds its directional appearance when horizontal
 ##       movement direction flips left/right (regression for a null body_ref that
 ##       made the appearance block skip rebuild() forever).
+##   11. Verify the spirit skill button: touchable area matches the drawn circle
+##       exactly (taps outside it are ignored) and rapid taps during an active dash
+##       queue a follow-up fire instead of being swallowed by the cooldown guard.
 ##
 ## Exit code: 0 = all pass, 1 = at least one failure.
 
@@ -63,6 +66,7 @@ func _run_tests() -> void:
 	await _test_wave_respawns_enemies()
 	await _test_pooled_projectile_released_from_tree()
 	await _test_player_facing_appearance()
+	await _test_spirit_skill_button()
 	_print_summary()
 
 
@@ -724,6 +728,82 @@ func _test_player_facing_appearance() -> void:
 
 	# Reset so no later phase sees a stale input direction.
 	player.set_input_direction(Vector2.ZERO)
+
+
+## Phase 11: spirit skill button — touchable area matches the visual circle and rapid taps register.
+func _test_spirit_skill_button() -> void:
+	print("--- Phase 11: spirit skill button (touch area == circle, rapid taps) ---")
+	var cs := current_scene
+	if cs == null or not cs.name.to_lower().contains("combat"):
+		failures.append("spirit button: combat scene not active (Phase 3 failed) — skipped")
+		return
+
+	var player = cs.get_node_or_null("Player")
+	if player == null or not player.has_method("try_dash"):
+		failures.append("spirit button: Player missing from combat scene")
+		return
+	var stats = player.get_node_or_null("PlayerStats")
+	if stats == null or not stats.has_method("add_skill_level"):
+		failures.append("spirit button: PlayerStats missing — skipped")
+		return
+
+	# Give the player a dash skill so the button appears and taps can fire.
+	stats.add_skill_level("dash")
+
+	var hud = cs.get_node_or_null("PlayerHud")
+	if hud == null:
+		failures.append("spirit button: PlayerHud missing from combat scene")
+		return
+	var btn = hud.get("dash_button")
+
+	# The HUD shows the button once the skill level is >= 1 (driven by _process each frame).
+	var deadline := Time.get_ticks_msec() + 2000
+	while not bool(btn != null and btn.is_visible_in_tree()) and Time.get_ticks_msec() < deadline:
+		await process_frame
+
+	if btn == null or not is_instance_valid(btn):
+		failures.append("spirit button: dash_button missing/invalid in PlayerHud")
+		return
+	if not bool(btn.is_visible_in_tree()):
+		failures.append("spirit button: dash_button did NOT become visible after picking the skill")
+		return
+
+	var size := btn.size as Vector2
+	if size.x <= 0.0 or size.y <= 0.0 or abs(size.x - size.y) > 1.0:
+		failures.append("spirit button: control rect is not square (%s) — circle shape broken" % str(size))
+		return
+
+	var pressed_count := [0]
+	btn.pressed.connect(func() -> void: pressed_count[0] += 1)
+
+	# Hit test — synthetic touches carry LOCAL coordinates (see VirtualJoystick/CircularButton).
+	var center := Vector2(size.x * 0.5, size.y * 0.5)
+	btn.call("_gui_input", _make_touch(center.x, center.y, true))
+	if pressed_count[0] == 1:
+		passes.append("spirit button hit test accepts tap at circle center (%dx%d control)" % [int(size.x), int(size.y)])
+	else:
+		failures.append("spirit button hit test REJECTED a tap at the circle center — touch area broken")
+
+	var corner := Vector2(size.x - 1.0, size.y - 1.0)   # inside control rect but outside the drawn circle (radius = half side)
+	btn.call("_gui_input", _make_touch(corner.x, corner.y, true))
+	if pressed_count[0] == 1:
+		passes.append("spirit button hit test ignores taps outside the circle (area matches visual shape)")
+	else:
+		failures.append("spirit button accepted a corner tap — touch area is larger than the drawn circle")
+
+	# Rapid taps must register instead of being swallowed by the dash guard.
+	var before := pressed_count[0]
+	btn.emit_signal("pressed")   # first tap starts a dash (skill level >= 1, not on cooldown)
+	await process_frame
+	var started := bool(player.get("_dashing")) if player.has_method("try_dash") else false
+	btn.emit_signal("pressed")   # second tap during the active dash — must queue, not vanish
+	var queued := bool(player.get("_dash_queued")) if player.has_method("try_dash") else false
+	if started and queued:
+		passes.append("spirit button fires on tap + rapid tap during dash queues the next one (%d pressed signals total)" % pressed_count[0])
+	elif not started:
+		failures.append("spirit button: first tap did NOT start a dash (try_dash broken?)")
+	else:
+		failures.append("spirit button: rapid tap during active dash was swallowed — no queue flag set")
 
 
 func _print_summary() -> void:
