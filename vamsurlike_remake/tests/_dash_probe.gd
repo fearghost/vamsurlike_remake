@@ -54,7 +54,7 @@ func _run() -> void:
 	print("[info] dash button visible=%s rect=%s size=%s mouse_filter=%d" % [str(btn.is_visible_in_tree()), str(btn.get_global_rect()), str(btn.size), btn.mouse_filter])
 	# Which controls contain the button's center point? (topmost = last in tree order among those that cover it)
 	var center := btn.get_global_rect().get_center()
-	print("[info] button center: %s viewport size: %s" % [str(center), str(get_viewport().get_visible_rect().size)])
+	print("[info] button center: %s" % str(center))
 	var covering := []
 	for node in cs.find_children("*", "Control", true, false):
 		if not is_instance_valid(node) or not node.is_visible_in_tree():
