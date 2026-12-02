@@ -293,7 +293,7 @@ func _update_fire(delta: float, t: float) -> void:
 			var ang := randf() * TAU
 			var rad := randf() * radius * 0.55
 			ember.position = Vector2(cos(ang) * rad, sin(ang) * rad + radius * 0.35)
-			c3 := ember.color
+			var c3 := ember.color
 			c3.a = 0.9
 			ember.color = c3
 	# Disc/glow flicker - burning feel, not a steady wash
