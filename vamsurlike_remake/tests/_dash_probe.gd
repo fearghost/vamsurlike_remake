@@ -45,15 +45,16 @@ func _run() -> void:
 	if stats != null:
 		stats.add_skill_level("dash")
 	await process_frame; await process_frame
-	var hud := cs.get_node_or_null("PlayerHud") as PlayerHud
+	var hud := cs.get_node_or_null("PlayerHud")
 	if hud == null:
 		print("[FAIL] no PlayerHud node"); quit(1); return
-	var btn := hud.dash_button
-	if btn == null or not is_instance_valid(btn):
-		print("[FAIL] dash button missing from HUD (level=%d, visible=%s)" % [0 if stats == null else stats.get_skill_level("dash"), str(hud.dash_button != null and hud.dash_button.visible)]); quit(1); return
+	# Dynamic access (same pattern as smoke_test.gd) — avoids static member resolution on custom classes in the probe.
+	var btn = hud.get("dash_button")
+	if btn == null or not is_instance_valid(btn as Object):
+		print("[FAIL] dash button missing from HUD (level=%d, visible=false)" % [0 if stats == null else stats.get_skill_level("dash")]); quit(1); return
 	print("[info] dash button visible=%s rect=%s size=%s mouse_filter=%d" % [str(btn.is_visible_in_tree()), str(btn.get_global_rect()), str(btn.size), btn.mouse_filter])
 	# Which controls contain the button's center point? (topmost = last in tree order among those that cover it)
-	var center := btn.get_global_rect().get_center()
+	var center: Vector2 = btn.get_global_rect().get_center()
 	print("[info] button center: %s" % str(center))
 	var covering := []
 	for node in cs.find_children("*", "Control", true, false):
