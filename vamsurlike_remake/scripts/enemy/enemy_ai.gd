@@ -430,7 +430,10 @@ func _spawn_ground_field(direction: Vector2) -> void:
 	var field := GroundField.new()
 	field.name = "GroundField"
 	var element: String = ["fire", "ice", "lightning"][randi() % 3]
-	field.setup(element, 90.0, 3.5, enemy_data.attack if enemy_data != null else 10)
+	# DoT ticks at ~30% of the enemy's attack per tick — full-attack ticks made fields far too deadly.
+	var base_dmg := enemy_data.attack if enemy_data != null else 10
+	var tick_dmg := max(1, int(base_dmg * 0.3))
+	field.setup(element, 90.0, 3.5, tick_dmg)
 	var container := get_tree().current_scene
 	if container == null:
 		container = get_parent() if get_parent() != null else get_tree().root
