@@ -149,9 +149,12 @@ func dash_skill_level() -> int:
 
 ## Called by the HUD button when the cooldown is ready. Returns true if the dash started.
 func try_dash() -> bool:
-	if not is_inside_tree() or _dashing:
-		return false
 	var stats := player_stats as PlayerStats
+	if not is_inside_tree() or _dashing:
+		# Queue the tap so it fires once the current dash ends — rapid presses register.
+		if _dashing and stats != null and stats.get_skill_level("dash") >= 1:
+			_dash_queued = true
+		return false
 	if stats == null:
 		return false
 	var level := stats.get_skill_level("dash")
@@ -160,8 +163,7 @@ func try_dash() -> bool:
 	if _dash_cooldown_left > 0.0:
 		# Queue one dash so rapid taps still fire as soon as the skill is ready again —
 		# each press registers instead of being silently swallowed by the cooldown guard.
-		if not _dash_queued:
-			_dash_queued = true
+		_dash_queued = true
 		return false
 	var dir := current_direction if current_direction.length() > 0.001 else facing
 	if dir.length() < 0.001:
