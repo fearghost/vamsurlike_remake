@@ -377,6 +377,18 @@ func _fire_projectile(direction: Vector2) -> void:
 
 	SoundManager.play_shoot()
 
+	# Magician enemies lay a ground field instead of firing ~10% of the time —
+	# fire/ice/lightning dropped at the player's position; standing inside deals DoT damage.
+	var is_mage := current_pattern == "mage"
+	if is_mage and randf() < 0.10:
+		_spawn_ground_field(direction)
+		return
+
+	# Magician enemies fire random elements instead of arrows; other patterns keep the arrow shape.
+	var element := ""
+	if is_mage:
+		element = ["fire", "ice", "lightning"][randi() % 3]
+
 	# Try to use PoolManager for projectile pooling
 	var pool_manager := get_tree().get_first_node_in_group("pool_manager")
 	if pool_manager != null and pool_manager.has_method("acquire"):
@@ -384,7 +396,10 @@ func _fire_projectile(direction: Vector2) -> void:
 		if projectile != null:
 			projectile.global_position = global_position
 			projectile.source_type = "enemy"
-			projectile.apply_source_style()
+			if element != "":
+				projectile.set_element(element)   # re-applies the visual with the magical shape
+			else:
+				projectile.apply_source_style()
 			projectile.set_velocity(direction * 300.0)
 			if enemy_data != null:
 				projectile.set_damage(enemy_data.attack)
@@ -398,10 +413,29 @@ func _fire_projectile(direction: Vector2) -> void:
 			container.add_child(projectile)
 			projectile.global_position = global_position
 			projectile.source_type = "enemy"
-			projectile.apply_source_style()
+			if element != "":
+				projectile.set_element(element)   # re-applies the visual with the magical shape
+			else:
+				projectile.apply_source_style()
 			projectile.set_velocity(direction * 300.0)
 			if enemy_data != null:
 				projectile.set_damage(enemy_data.attack)
+
+
+## Lays a fire/ice/lightning ground field at the player's position instead of firing —
+## called by magician enemies ~10% of the time. Standing inside deals DoT damage per tick.
+func _spawn_ground_field(direction: Vector2) -> void:
+	if player_ref == null or not is_instance_valid(player_ref):
+		return
+	var field := GroundField.new()
+	field.name = "GroundField"
+	var element := ["fire", "ice", "lightning"][randi() % 3]
+	field.setup(element, 90.0, 3.5, enemy_data.attack if enemy_data != null else 10)
+	var container := get_tree().current_scene
+	if container == null:
+		container = get_parent() if get_parent() != null else get_tree().root
+	container.add_child(field)
+	field.global_position = player_ref.global_position
 
 func take_damage(amount: int) -> void:
 	if not is_alive:

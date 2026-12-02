@@ -17,6 +17,11 @@ var is_attacking: bool = false
 var player_stats: Node  # reference to PlayerStats node
 var auto_attack: AutoAttack  # reference to AutoAttack component
 
+# --- Afterimage trail (dash ghosts) ---
+const GHOST_SPAWN_INTERVAL := 0.035   # seconds between afterimages during the dash
+const GHOST_MAX := 24                 # hard cap — oldest is dropped when exceeded
+const GHOST_FADE_TIME := 0.45         # seconds to fully fade out once the move ends
+
 # --- Dash state machine (혼) ---
 const DASH_BASE_COOLDOWN := 8.0    # seconds between dash casts at level 1
 const DASH_DURATION := 0.22        # burst duration in seconds — instant-feeling, not a sustained glide
@@ -28,6 +33,10 @@ var _dash_hits: Array = []         # enemies already hit this dash (one hit per 
 var _dash_cooldown_left := 0.0
 var _dash_queued := false   # a tap during cooldown — fires automatically when the skill is ready again
 var _aura: Node2D = null
+# Afterimage trail — translucent copies of the body left at each position during the dash.
+# They persist while moving and fade away once the move ends, giving a fast-move streak feel.
+var _dash_ghosts: Array = []
+var _ghost_timer := 0.0
 
 
 func _ready() -> void:
@@ -119,6 +128,7 @@ func _physics_process(delta: float) -> void:
 			# Cooldown expired — fire the dash that was tapped while waiting.
 			_dash_queued = false
 			try_dash()
+	_update_dash_ghosts(delta)
 
 
 func set_input_direction(direction: Vector2) -> void:
@@ -169,11 +179,12 @@ func try_dash() -> bool:
 	if dir.length() < 0.001:
 		dir = Vector2.RIGHT
 	_dash_dir = dir.normalized()
-	# Distance grows every level-3 step: half the screen at L1, +100px per tier.
+	# Distance grows every level-3 step: quarter of the screen at L1, +50px per tier (halved).
 	var vp := get_viewport().get_visible_rect().size
 	if vp.x <= 0.0 or vp.y <= 0.0:
 		vp = Vector2(1280, 720)
-	_dash_distance = maxf(vp.x, vp.y) * 0.5 + floori(float(level) / 3.0) * 100.0
+	# Distance AND speed are both half of the previous values (duration unchanged => speed halves too).
+	_dash_distance = maxf(vp.x, vp.y) * 0.25 + floori(float(level) / 3.0) * 50.0
 	_dash_time_left = DASH_DURATION
 	_dash_hits.clear()
 	_dash_queued = false   # a new dash starts now — clear any pending queue
@@ -192,6 +203,11 @@ func _update_dash(delta: float) -> void:
 	var speed := _dash_distance / DASH_DURATION
 	velocity = _dash_dir * speed
 	move_and_slide()
+	# Afterimage trail — leave a translucent copy at each position while moving.
+	_ghost_timer -= delta
+	if _ghost_timer <= 0.0:
+		_spawn_dash_ghost()
+		_ghost_timer = GHOST_SPAWN_INTERVAL
 	# Aura pulses gently while the dash is active.
 	if _aura != null and is_instance_valid(_aura):
 		var t := Time.get_ticks_msec() / 1000.0
@@ -225,6 +241,46 @@ func _end_dash() -> void:
 	var stats := player_stats as PlayerStats
 	var mult := stats.skill_cooldown_multiplier() if stats != null else 1.0
 	_dash_cooldown_left = DASH_BASE_COOLDOWN * mult
+
+
+# --- Afterimage trail -----------------------------------------------------------
+
+func _spawn_dash_ghost() -> void:
+	if body_ref == null or not is_instance_valid(body_ref):
+		return
+	var ghost := body_ref.duplicate() as Node2D
+	if ghost == null:
+		return
+	ghost.name = "DashGhost"
+	# Static translucent copy — no re-build on insert (children are copied), so _ready early-returns.
+	ghost.modulate = Color(1.0, 1.0, 1.0, 0.32)
+	var parent := get_parent()
+	if parent == null:
+		return
+	parent.add_child(ghost)
+	ghost.global_position = global_position
+	if _dash_ghosts.size() >= GHOST_MAX:
+		var oldest := _dash_ghosts.pop_front()
+		if is_instance_valid(oldest):
+			oldest.queue_free()
+	_dash_ghosts.append(ghost)
+
+func _update_dash_ghosts(delta: float) -> void:
+	if _dashing or _dash_ghosts.is_empty():
+		return   # ghosts persist while moving; they vanish only once the move ends
+	var i := 0
+	while i < _dash_ghosts.size():
+		var g = _dash_ghosts[i]
+		if not is_instance_valid(g):
+			_dash_ghosts.remove_at(i)
+			continue
+		var a := g.modulate.a - delta / GHOST_FADE_TIME
+		if a <= 0.02:
+			g.queue_free()
+			_dash_ghosts.remove_at(i)
+		else:
+			g.modulate = Color(1.0, 1.0, 1.0, a)
+			i += 1
 
 
 # --- Aura visual (light wrapping the body — only during the dash) --------------

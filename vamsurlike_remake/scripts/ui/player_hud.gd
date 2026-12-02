@@ -5,11 +5,11 @@ extends CanvasLayer
 ## HUD overlay showing player HP bar, stage number, level and XP progress.
 
 
-@onready var hp_bar: TextureProgressBar = $HPBar
+@onready var hp_bar: ProgressBar = $HPBar
 @onready var stage_label: Label = $StageLabel
 
 var level_label: Label = null
-var xp_bar: TextureProgressBar = null
+var xp_bar: ProgressBar = null
 var dash_button: CircularButton = null
 
 
@@ -24,7 +24,7 @@ func _ready() -> void:
 	level_label.position = Vector2(20, 96)
 	add_child(level_label)
 
-	xp_bar = TextureProgressBar.new()
+	xp_bar = ProgressBar.new()
 	xp_bar.name = "XPBar"
 	xp_bar.min_value = 0
 	xp_bar.max_value = 100
@@ -65,6 +65,14 @@ func _ready() -> void:
 	add_child(dash_button)
 	if not dash_button.pressed.is_connected(_on_dash_button_pressed):
 		dash_button.pressed.connect(_on_dash_button_pressed)
+
+	# Style both bars — dark translucent track + colored fill so they are actually visible,
+	# and refresh initial values (signals only fire on change).
+	_style_bar(hp_bar, Color(0.90, 0.23, 0.23))   # red HP fill
+	_style_bar(xp_bar, Color(1.00, 0.78, 0.25))    # gold XP fill
+	if player_stats != null:
+		update_hp(player_stats.current_hp, player_stats.max_hp)
+		update_xp(player_stats.xp, player_stats.xp_to_next(), player_stats.level)
 
 	# Connect to GameManager for stage updates
 	var gm := get_node_or_null("/root/GameManager")
@@ -146,3 +154,15 @@ func _on_player_died() -> void:
 	print("Player has died — HUD updating for death state.")
 	if hp_bar != null:
 		hp_bar.value = 0
+
+func _style_bar(bar: ProgressBar, fill_color: Color) -> void:
+	if bar == null or not is_instance_valid(bar):
+		return
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.12, 0.10, 0.16, 0.85)   # dark translucent track
+	bg.set_corner_radius_all(5)
+	bar.add_theme_stylebox_override("background", bg)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = fill_color
+	fill.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("fill", fill)

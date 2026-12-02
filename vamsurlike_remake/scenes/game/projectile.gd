@@ -18,6 +18,9 @@ extends Area2D
 ## Color of the player-shot shockwave — set by the firing code to match the
 ## selected character basic color (armor). Ignored for enemy arrow shots.
 @export var source_color: Color = Color(0.85, 0.72, 1.00, 1)
+## Magical element for enemy shots — "fire" | "ice" | "lightning" | "" (arrow).
+## Set by the firing code before launch; re-applied on every acquire via apply_source_style().
+@export var element: String = ""
 
 var velocity: Vector2 = Vector2.ZERO
 
@@ -76,6 +79,8 @@ func apply_source_style() -> void:
 
 	if source_type == "player":
 		_build_shockwave(visual)
+	elif element != "":
+		_build_element(visual, element)
 	else:
 		_build_arrow(visual)
 
@@ -148,6 +153,70 @@ func _build_arrow(parent: Node2D) -> void:
 	])
 	fin_bottom.color = Color(0.9, 0.85, 0.75)
 	parent.add_child(fin_bottom)
+
+
+## Sets the magical element and re-applies the visual — call this after changing
+## `element` on a pooled instance so reused shots show the right shape.
+func set_element(e: String) -> void:
+	element = e
+	apply_source_style()
+
+
+## Magical element profile (pointing +X, ~15px long) — fire/ice/lightning instead of an arrow.
+func _build_element(parent: Node2D, kind: String) -> void:
+	if kind == "fire":
+		# Flame teardrop — dark red outer shell, orange mid body, hot yellow core at the tip.
+		var outer := Polygon2D.new()
+		outer.polygon = PackedVector2Array([
+			Vector2(15, 0), Vector2(3, -5.2), Vector2(-7, -3.4), Vector2(-10, 0), Vector2(-7, 3.4), Vector2(3, 5.2),
+		])
+		outer.color = Color(0.85, 0.22, 0.08, 1)   # deep red shell
+		parent.add_child(outer)
+		var mid := Polygon2D.new()
+		mid.polygon = PackedVector2Array([
+			Vector2(12, 0), Vector2(3, -3.6), Vector2(-5, -2.4), Vector2(-7.5, 0), Vector2(-5, 2.4), Vector2(3, 3.6),
+		])
+		mid.color = Color(1.00, 0.52, 0.10, 1)   # orange body
+		parent.add_child(mid)
+		var core := Polygon2D.new()
+		core.polygon = PackedVector2Array([
+			Vector2(10, 0), Vector2(3, -1.9), Vector2(-3, -1.5), Vector2(-4.5, 0), Vector2(-3, 1.5), Vector2(3, 1.9),
+		])
+		core.color = Color(1.00, 0.92, 0.45, 1)   # hot yellow core
+		parent.add_child(core)
+	elif kind == "ice":
+		# Crystal shard — pale blue elongated diamond with a near-white inner facet.
+		var outer := Polygon2D.new()
+		outer.polygon = PackedVector2Array([
+			Vector2(16, 0), Vector2(3, -3.8), Vector2(-9, -2.4), Vector2(-12, 0), Vector2(-9, 2.4), Vector2(3, 3.8),
+		])
+		outer.color = Color(0.55, 0.80, 1.00, 1)   # pale ice blue
+		parent.add_child(outer)
+		var core := Polygon2D.new()
+		core.polygon = PackedVector2Array([
+			Vector2(12, 0), Vector2(3, -1.9), Vector2(-6, -1.4), Vector2(-8, 0), Vector2(-6, 1.4), Vector2(3, 1.9),
+		])
+		core.color = Color(0.92, 0.97, 1.00, 1)   # near-white inner facet
+		parent.add_child(core)
+	elif kind == "lightning":
+		# Jagged bolt — bright yellow zigzag with a white core trace.
+		var outer := Polygon2D.new()
+		outer.polygon = PackedVector2Array([
+			Vector2(14, 0), Vector2(6, -1.9), Vector2(3, -5.8), Vector2(-1, -1.5), Vector2(-7, -4.4), Vector2(-4, 0),
+			Vector2(-9, 3.9), Vector2(-2, 1.7), Vector2(2, 5.4), Vector2(5, 1.7),
+		])
+		outer.color = Color(1.00, 0.88, 0.25, 1)   # bright yellow bolt
+		parent.add_child(outer)
+		var core := Polygon2D.new()
+		core.polygon = PackedVector2Array([
+			Vector2(10, 0), Vector2(4, -1.1), Vector2(2, -3.6), Vector2(-1, -1.0), Vector2(-5, -2.8), Vector2(-3, 0),
+			Vector2(-6, 2.4), Vector2(-1, 1.1), Vector2(1, 3.4), Vector2(3, 1.1),
+		])
+		core.color = Color(1.00, 0.99, 0.80, 1)   # white-hot core trace
+		parent.add_child(core)
+	else:
+		# Unknown element — fall back to the arrow shape rather than a blank shot.
+		_build_arrow(parent)
 
 
 ## _physics_process (not _process) so bullet speed is constant regardless of
