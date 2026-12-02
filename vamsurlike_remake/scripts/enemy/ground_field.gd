@@ -274,8 +274,8 @@ func _update_fire(delta: float, t: float) -> void:
 		var flame := _flames[i]
 		if not is_instance_valid(flame):
 			continue
-		var phase := _flame_phases[i] if i < _flame_phases.size() else 0.0
-		var speed := _flame_speeds[i] if i < _flame_speeds.size() else 10.0
+		var phase := _flame_phases[i]
+		var speed := _flame_speeds[i]
 		var pulse := 0.75 + 0.45 * sin(t * speed + phase)
 		flame.scale = Vector2(pulse, pulse * (1.15 + 0.35 * sin(t * speed * 1.7 + phase)))
 		var c := flame.color
@@ -286,7 +286,9 @@ func _update_fire(delta: float, t: float) -> void:
 		var ember := _embers[i]
 		if not is_instance_valid(ember):
 			continue
-		ember.position.y -= _ember_speeds[i] * delta
+		var pos := ember.position
+		pos.y -= _ember_speeds[i] * delta
+		ember.position = pos
 		var c2 := ember.color
 		c2.a = clampf(c2.a - delta * 0.9, 0.0, 1.0)
 		ember.color = c2
@@ -324,7 +326,7 @@ func _update_ice(delta: float, t: float) -> void:
 		var shard := _shards[i]
 		if not is_instance_valid(shard):
 			continue
-		var phase := _shard_phases[i] if i < _shard_phases.size() else 0.0
+		var phase := _shard_phases[i]
 		var pulse := 1.0 + 0.18 * sin(t * 2.4 + phase)
 		shard.scale = Vector2(pulse, pulse)
 		var c := shard.color
