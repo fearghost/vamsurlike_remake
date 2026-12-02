@@ -429,7 +429,7 @@ func _spawn_ground_field(direction: Vector2) -> void:
 		return
 	var field := GroundField.new()
 	field.name = "GroundField"
-	var element := ["fire", "ice", "lightning"][randi() % 3]
+	var element: String = ["fire", "ice", "lightning"][randi() % 3]
 	field.setup(element, 90.0, 3.5, enemy_data.attack if enemy_data != null else 10)
 	var container := get_tree().current_scene
 	if container == null:

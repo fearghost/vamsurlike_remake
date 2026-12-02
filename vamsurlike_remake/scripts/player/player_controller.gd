@@ -260,7 +260,7 @@ func _spawn_dash_ghost() -> void:
 	parent.add_child(ghost)
 	ghost.global_position = global_position
 	if _dash_ghosts.size() >= GHOST_MAX:
-		var oldest := _dash_ghosts.pop_front()
+		var oldest: Node2D = _dash_ghosts.pop_front()
 		if is_instance_valid(oldest):
 			oldest.queue_free()
 	_dash_ghosts.append(ghost)
