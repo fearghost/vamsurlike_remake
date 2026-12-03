@@ -399,7 +399,8 @@ func _fire_projectile(direction: Vector2) -> void:
 			if element != "":
 				projectile.set_element(element)   # re-applies the visual with the magical shape
 			else:
-				projectile.apply_source_style()
+				# Pooled instances keep a stale element from a previous owner — clear it so archers always fire arrows.
+				projectile.set_element("")
 			projectile.set_velocity(direction * 300.0)
 			if enemy_data != null:
 				projectile.set_damage(enemy_data.attack)
@@ -416,7 +417,8 @@ func _fire_projectile(direction: Vector2) -> void:
 			if element != "":
 				projectile.set_element(element)   # re-applies the visual with the magical shape
 			else:
-				projectile.apply_source_style()
+				# Pooled instances keep a stale element from a previous owner — clear it so archers always fire arrows.
+				projectile.set_element("")
 			projectile.set_velocity(direction * 300.0)
 			if enemy_data != null:
 				projectile.set_damage(enemy_data.attack)
