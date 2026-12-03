@@ -26,6 +26,17 @@ func _build_preview(node: Node2D, character_id: String) -> void:
 	if node == null or not is_instance_valid(node):
 		push_error("[CharacterSelect] preview node missing for %s" % character_id)
 		return
+	# Iolin gets a dedicated original vector illustration (larger bust portrait) instead of the tiny live body preview.
+	if character_id == "female_knight":
+		var ill_script := load("res://scripts/ui/iolin_illustration.gd") as Script
+		if ill_script == null:
+			push_error("[CharacterSelect] failed to load iolin_illustration.gd — no preview for %s" % character_id)
+			return
+		var ill := Node2D.new()
+		ill.set_script(ill_script)
+		ill.name = "IolinIllustration"
+		node.add_child(ill)
+		return
 	var body_script := load("res://scripts/player/character_body.gd") as Script
 	if body_script == null:
 		push_error("[CharacterSelect] failed to load character_body.gd — no preview for %s" % character_id)
