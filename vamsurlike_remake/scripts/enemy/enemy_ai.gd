@@ -590,132 +590,228 @@ func _build_shield_sword(body: Node2D, facing := 1) -> void:
 
 
 func _build_boss(body: Node2D, facing := 1) -> void:
-	# Blood-red giant mechanical suit holding a red lance — the stage boss.
-	# Hourglass silhouette (wide chest / narrow waist / flared hips) + a flowing
-	# dark-red cape behind everything for drama.
+	# Blood-red armored mechanical knight — humanoid proportions (great helm, broad chest plate,
+	# pauldrons, arms with vambraces, two armored legs) instead of the old round blob suit.
+	# Mechanical flavor kept via rivets, vent slits and a glowing red core; everything else is angular.
 	var shadow := Polygon2D.new()
 	shadow.polygon = _ellipse_polygon(19.0, 7.5)
 	shadow.color = Color(0, 0, 0, 0.34)
 	shadow.position = Vector2(4, 13)
 	body.add_child(shadow)
 
-	# Cape — dark red flowing behind the suit, drawn first so it sits under everything
-	var cape := PackedVector2Array([
-		Vector2(-11.0, -10.0), Vector2(11.0, -10.0),
-		Vector2(15.5, 8.0), Vector2(12.0, 21.0), Vector2(6.0, 17.5),
-		Vector2(0.0, 22.5), Vector2(-6.0, 17.5), Vector2(-12.0, 21.0),
-		Vector2(-15.5, 8.0),
+	# Cape — dark blood-red flowing behind the suit (angular folds)
+	var cape := Polygon2D.new()
+	cape.polygon = PackedVector2Array([
+		Vector2(-11.0, -12.0), Vector2(11.0, -12.0),
+		Vector2(16.5, 6.0), Vector2(13.0, 21.0), Vector2(7.0, 17.0),
+		Vector2(2.0, 22.5), Vector2(-3.0, 18.0), Vector2(-9.0, 22.0), Vector2(-14.0, 16.0),
+		Vector2(-17.0, 6.0),
 	])
-	var cape_poly := Polygon2D.new()
-	cape_poly.polygon = cape
-	cape_poly.color = Color(0.42, 0.06, 0.08, 1)   # dark blood-red cape
-	body.add_child(cape_poly)
-	var cape_shade := PackedVector2Array([
-		Vector2(-8.5, -9.0), Vector2(8.5, -9.0),
-		Vector2(12.0, 7.0), Vector2(9.5, 17.5), Vector2(4.5, 14.5),
-		Vector2(0.0, 18.5), Vector2(-4.5, 14.5), Vector2(-9.5, 17.5),
-		Vector2(-12.0, 7.0),
+	cape.color = Color(0.42, 0.06, 0.08, 1)   # dark blood-red cape
+	body.add_child(cape)
+	var cape_shade := Polygon2D.new()
+	cape_shade.polygon = PackedVector2Array([
+		Vector2(-8.5, -11.0), Vector2(8.5, -11.0),
+		Vector2(12.5, 6.0), Vector2(10.0, 17.5), Vector2(4.5, 14.0),
+		Vector2(-1.0, 18.5), Vector2(-7.0, 15.5), Vector2(-11.5, 6.0),
 	])
-	var cape_shade_poly := Polygon2D.new()
-	cape_shade_poly.polygon = cape_shade
-	cape_shade_poly.color = Color(0.28, 0.04, 0.05, 1)   # darker inner fold of the cape
-	body.add_child(cape_shade_poly)
+	cape_shade.color = Color(0.28, 0.04, 0.05, 1)   # darker inner fold of the cape
+	body.add_child(cape_shade)
 
-	# Legs — armored mechanical feet peeking below the suit (below the hip plate)
+	# Legs — two angular armored legs with steel knee caps (below the hip plate)
 	for side in [-1, 1]:
 		var leg := Polygon2D.new()
-		leg.polygon = _ellipse_polygon(5.0, 6.5)
-		leg.color = Color(0.16, 0.05, 0.06, 1)   # near-black armored boots
-		leg.position = Vector2(side * 7.0, 12.0)
+		leg.polygon = PackedVector2Array([
+			Vector2(side * 6.5 - 4.0, 9.0), Vector2(side * 6.5 + 4.0, 9.0),
+			Vector2(side * 6.5 + 3.4, 20.0), Vector2(side * 6.5 - 3.4, 20.0),
+		])
+		leg.color = Color(0.14, 0.05, 0.06, 1)   # near-black armored greave
 		body.add_child(leg)
+		var knee := Polygon2D.new()
+		knee.polygon = _ellipse_polygon(2.6, 2.0)
+		knee.color = Color(0.55, 0.58, 0.65, 1)   # steel knee cap
+		knee.position = Vector2(side * 6.5, 12.5)
+		body.add_child(knee)
+		var boot := Polygon2D.new()
+		boot.polygon = PackedVector2Array([
+			Vector2(side * 6.5 - 4.4, 19.0), Vector2(side * 6.5 + 4.4, 19.0),
+			Vector2(side * 6.5 + 5.6, 22.5), Vector2(side * 6.5 - 3.2, 22.5),
+		])
+		boot.color = Color(0.09, 0.03, 0.04, 1)   # near-black armored boot toe
+		body.add_child(boot)
 
-	# Torso — hourglass mechanical plates: wide chest -> narrow waist -> flared hips
-	var chest := Polygon2D.new()
-	chest.polygon = _ellipse_polygon(17.0, 8.5)
-	chest.color = Color(0.46, 0.07, 0.09, 1)   # blood-red armored chest plate
-	chest.position = Vector2(0, -7.0)
-	body.add_child(chest)
-	# Steel rim highlight — upper-left light source on the chest
-	var hi := Polygon2D.new()
-	hi.polygon = _ellipse_polygon(8.5, 6.0)
-	hi.color = Color(0.62, 0.14, 0.15, 1)   # brighter red sheen on the upper-left plate
-	hi.position = Vector2(-4.5, -10.5)
-	body.add_child(hi)
+	# Hips — flared angular plate below the narrow waist
+	var hips := Polygon2D.new()
+	hips.polygon = PackedVector2Array([
+		Vector2(-11.0, 4.5), Vector2(11.0, 4.5), Vector2(13.5, 10.5), Vector2(-13.5, 10.5),
+	])
+	hips.color = Color(0.40, 0.06, 0.07, 1)   # darker red hip plate
+	body.add_child(hips)
+	var hips_hi := Polygon2D.new()
+	hips_hi.polygon = PackedVector2Array([
+		Vector2(-10.0, 5.5), Vector2(1.0, 5.5), Vector2(-2.0, 8.0), Vector2(-9.5, 8.0),
+	])
+	hips_hi.color = Color(0.55, 0.12, 0.13, 1)   # red sheen on the hip rim (upper-left light)
+	body.add_child(hips_hi)
 
-	# Waist — narrow mechanical band (the thin middle of the hourglass)
+	# Waist — narrow mechanical band with vent slits and brass rivets
 	var waist := Polygon2D.new()
-	waist.polygon = _ellipse_polygon(9.0, 4.5)
+	waist.polygon = PackedVector2Array([
+		Vector2(-8.0, -1.0), Vector2(8.0, -1.0), Vector2(7.0, 5.5), Vector2(-7.0, 5.5),
+	])
 	waist.color = Color(0.30, 0.05, 0.06, 1)   # dark red narrow waist band
-	waist.position = Vector2(0, 1.0)
 	body.add_child(waist)
-	# Waist slits — horizontal mechanical vent lines across the narrow band
 	for i in range(3):
 		var slit := Polygon2D.new()
 		slit.polygon = PackedVector2Array([
-			Vector2(-6.5, -1.0 + float(i) * 2.4), Vector2(6.5, -1.0 + float(i) * 2.4),
-			Vector2(6.5, 0.2 + float(i) * 2.4), Vector2(-6.5, 0.2 + float(i) * 2.4),
+			Vector2(-5.5, 0.6 + float(i) * 1.9), Vector2(5.5, 0.6 + float(i) * 1.9),
+			Vector2(5.5, 1.4 + float(i) * 1.9), Vector2(-5.5, 1.4 + float(i) * 1.9),
 		])
 		slit.color = Color(0.12, 0.03, 0.04, 1)   # dark vent slits
-		slit.position = Vector2(0, 1.0)
 		body.add_child(slit)
-	# Brass rivets along the waist band rim — mechanical detailing on the narrow part
 	for i in range(5):
-		var rx := lerpf(-6.5, 6.5, float(i) / 4.0)
+		var rx := lerpf(-6.0, 6.0, float(i) / 4.0)
 		var rivet := Polygon2D.new()
-		rivet.polygon = _ellipse_polygon(1.3, 1.3)
-		rivet.color = Color(0.85, 0.55, 0.20, 1)   # brass rivets
-		rivet.position = Vector2(rx, 4.6)
+		rivet.polygon = _ellipse_polygon(1.25, 1.25)
+		rivet.color = Color(0.85, 0.55, 0.20, 1)   # brass rivets along the band rim
+		rivet.position = Vector2(rx, -0.6)
 		body.add_child(rivet)
 
-	# Hips — flared mechanical plate below the narrow waist
-	var hips := Polygon2D.new()
-	hips.polygon = _ellipse_polygon(13.5, 6.5)
-	hips.color = Color(0.40, 0.06, 0.07, 1)   # darker red hip plate
-	hips.position = Vector2(0, 7.5)
-	body.add_child(hips)
-	var hips_hi := Polygon2D.new()
-	hips_hi.polygon = _ellipse_polygon(6.0, 3.4)
-	hips_hi.color = Color(0.55, 0.12, 0.13, 1)   # red sheen on the hip rim
-	hips_hi.position = Vector2(-3.5, 5.5)
-	body.add_child(hips_hi)
+	# Torso — broad angular chest plate (wider at the top, tapering toward the waist)
+	var chest := Polygon2D.new()
+	chest.polygon = PackedVector2Array([
+		Vector2(-15.5, -13.0), Vector2(15.5, -13.0), Vector2(11.5, 1.5), Vector2(-11.5, 1.5),
+	])
+	chest.color = Color(0.46, 0.07, 0.09, 1)   # blood-red armored chest plate
+	body.add_child(chest)
+	var hi := Polygon2D.new()
+	hi.polygon = PackedVector2Array([
+		Vector2(-14.0, -12.5), Vector2(1.5, -12.5), Vector2(-3.0, -7.0), Vector2(-11.5, -7.0),
+	])
+	hi.color = Color(0.62, 0.14, 0.15, 1)   # brighter red sheen on the upper-left plate
+	body.add_child(hi)
+	var chest_rim := Polygon2D.new()
+	chest_rim.polygon = PackedVector2Array([
+		Vector2(-11.5, -0.6), Vector2(11.5, -0.6), Vector2(10.8, 1.4), Vector2(-10.8, 1.4),
+	])
+	chest_rim.color = Color(0.24, 0.25, 0.30, 1)   # dark steel rim at the bottom edge of the plate
+	body.add_child(chest_rim)
 
-	# Shoulders — two heavy pauldrons on either side of the neck (on chest level)
+	# Shoulders — two large angular pauldrons on either side of the neck
 	for side in [-1, 1]:
 		var shoulder := Polygon2D.new()
-		shoulder.polygon = _ellipse_polygon(5.5, 4.5)
+		shoulder.polygon = PackedVector2Array([
+			Vector2(side * 9.5, -13.5), Vector2(side * 19.0, -12.0),
+			Vector2(side * 18.0, -6.0), Vector2(side * 9.0, -7.0),
+		])
 		shoulder.color = Color(0.30, 0.06, 0.07, 1)   # dark red pauldron
-		shoulder.position = Vector2(side * 13.5, -10.5)
 		body.add_child(shoulder)
 		var shoulder_hi := Polygon2D.new()
-		shoulder_hi.polygon = _ellipse_polygon(2.4, 1.8)
+		shoulder_hi.polygon = PackedVector2Array([
+			Vector2(side * 10.5, -13.0), Vector2(side * 17.5, -11.8),
+			Vector2(side * 16.5, -9.6), Vector2(side * 10.5, -10.4),
+		])
 		shoulder_hi.color = Color(0.55, 0.16, 0.17, 1)   # red sheen on the pauldron rim
-		shoulder_hi.position = Vector2(side * 13.5 - 1.5, -12.0)
 		body.add_child(shoulder_hi)
 
-	# Head — angular mechanical helmet with a glowing red eye slit
+	# Head — angular great helm with a T-shaped glowing slit and a thin blood-red crest fin
 	var head := Polygon2D.new()
-	head.polygon = PackedVector2Array([Vector2(-6.5 + facing * 2.5, -14.0), Vector2(6.5 + facing * 2.5, -14.0), Vector2(4.5 + facing * 2.5, -20.5), Vector2(-4.5 + facing * 2.5, -20.5)])
+	head.polygon = PackedVector2Array([
+		Vector2(-6.5 + facing * 1.5, -13.5), Vector2(6.5 + facing * 1.5, -13.5),
+		Vector2(4.8 + facing * 1.5, -20.5), Vector2(-4.8 + facing * 1.5, -20.5),
+	])
 	head.color = Color(0.22, 0.05, 0.06, 1)   # dark mechanical helmet shell
 	body.add_child(head)
-	var eye := Polygon2D.new()
-	eye.polygon = PackedVector2Array([Vector2(-4.5 + facing * 2.0, -17.6), Vector2(4.5 + facing * 2.0, -17.6), Vector2(3.0 + facing * 2.0, -16.1), Vector2(-3.0 + facing * 2.0, -16.1)])
-	eye.color = Color(1.00, 0.22, 0.14, 1)   # glowing red eye slit
-	body.add_child(eye)
+	var head_hi := Polygon2D.new()
+	head_hi.polygon = PackedVector2Array([
+		Vector2(-6.0 + facing * 1.5, -13.8), Vector2(-1.0 + facing * 1.5, -13.8),
+		Vector2(-2.4 + facing * 1.5, -19.8), Vector2(-4.6 + facing * 1.5, -19.8),
+	])
+	head_hi.color = Color(0.36, 0.10, 0.11, 1)   # red sheen on the upper-left shell edge
+	body.add_child(head_hi)
+	var slit := Polygon2D.new()
+	slit.polygon = PackedVector2Array([
+		Vector2(-4.6 + facing * 1.5, -17.9), Vector2(4.6 + facing * 1.5, -17.9),
+		Vector2(3.8 + facing * 1.5, -16.7), Vector2(-3.8 + facing * 1.5, -16.7),
+	])
+	slit.color = Color(1.00, 0.22, 0.14, 1)   # glowing red T-visor slit (horizontal bar)
+	body.add_child(slit)
+	var slit_v := Polygon2D.new()
+	slit_v.polygon = PackedVector2Array([
+		Vector2(-1.3 + facing * 1.5, -17.9), Vector2(1.3 + facing * 1.5, -17.9),
+		Vector2(0.8 + facing * 1.5, -15.6), Vector2(-0.8 + facing * 1.5, -15.6),
+	])
+	slit_v.color = Color(1.00, 0.22, 0.14, 1)   # T-visor vertical stem
+	body.add_child(slit_v)
+	var crest := Polygon2D.new()
+	crest.polygon = PackedVector2Array([
+		Vector2(-1.6 + facing * 1.5, -20.3), Vector2(1.6 + facing * 1.5, -20.3),
+		Vector2(0.9 + facing * 1.5, -25.5), Vector2(-0.9 + facing * 1.5, -25.5),
+	])
+	crest.color = Color(0.62, 0.10, 0.12, 1)   # blood-red crest fin on the great helm
+	body.add_child(crest)
 
-	# Chest core — the suit's power heart: a bright red glowing vent on the chest
-	var core := Polygon2D.new()
-	core.polygon = _ellipse_polygon(3.6, 4.5)
-	core.color = Color(1.00, 0.18, 0.12, 1)   # glowing red chest core
-	core.position = Vector2(0, -7.5)
-	body.add_child(core)
+	# Chest core — glowing red vent (the suit's power heart) with a soft halo
 	var core_glow := Polygon2D.new()
 	core_glow.polygon = _ellipse_polygon(6.0, 7.0)
 	core_glow.color = Color(1.00, 0.22, 0.14, 0.30)   # soft red halo around the core
-	core_glow.position = Vector2(0, -7.5)
+	core_glow.position = Vector2(0, -6.5)
 	body.add_child(core_glow)
-	body.move_child(core, body.get_child_count() - 1)
+	var core := Polygon2D.new()
+	core.polygon = _ellipse_polygon(3.4, 4.2)
+	core.color = Color(1.00, 0.18, 0.12, 1)   # glowing red chest core
+	core.position = Vector2(0, -6.5)
+	body.add_child(core)
 
-	# Red lance held to the right side — long shaft with a bright red tip (polearm)
+	# Left arm (trailing side) — hangs at the body with an armored vambrace
+	var left_shoulder := Vector2(-facing * 13.5, -10.0)
+	var left_elbow := Vector2(-facing * 17.5, -1.5)
+	var left_hand := Vector2(-facing * 16.0, 6.5)
+	var l_upper := Polygon2D.new()
+	l_upper.polygon = PackedVector2Array([
+		left_shoulder + Vector2(-3.4, -1.8), left_shoulder + Vector2(3.4, -1.8),
+		left_elbow + Vector2(3.0, 0.6), left_elbow + Vector2(-3.0, 0.6),
+	])
+	l_upper.color = Color(0.34, 0.06, 0.07, 1)   # dark red upper arm
+	body.add_child(l_upper)
+	var l_fore := Polygon2D.new()
+	l_fore.polygon = PackedVector2Array([
+		left_elbow + Vector2(-3.0, 0.4), left_elbow + Vector2(3.0, 0.4),
+		left_hand + Vector2(2.6, -1.2), left_hand + Vector2(-2.6, -1.2),
+	])
+	l_fore.color = Color(0.42, 0.44, 0.50, 1)   # steel vambrace on the forearm
+	body.add_child(l_fore)
+	var l_hand := Polygon2D.new()
+	l_hand.polygon = _ellipse_polygon(2.6, 2.4)
+	l_hand.color = Color(0.12, 0.04, 0.05, 1)   # near-black gauntlet
+	l_hand.position = left_hand + Vector2(0, 1.5)
+	body.add_child(l_hand)
+
+	# Right arm (leading side) — reaches toward the lance shaft and grips it
+	var right_shoulder := Vector2(facing * 13.5, -10.0)
+	var right_elbow := Vector2(facing * 19.5, -3.0)
+	var grip := Vector2(facing * 15.0, -4.5)   # on the lance shaft (weapon node sits at facing*15, -8)
+	var r_upper := Polygon2D.new()
+	r_upper.polygon = PackedVector2Array([
+		right_shoulder + Vector2(-3.4, -1.8), right_shoulder + Vector2(3.4, -1.8),
+		right_elbow + Vector2(3.0, 0.6), right_elbow + Vector2(-3.0, 0.6),
+	])
+	r_upper.color = Color(0.34, 0.06, 0.07, 1)   # dark red upper arm
+	body.add_child(r_upper)
+	var r_fore := Polygon2D.new()
+	r_fore.polygon = PackedVector2Array([
+		right_elbow + Vector2(-3.0, 0.4), right_elbow + Vector2(3.0, 0.4),
+		grip + Vector2(2.6, -1.4), grip + Vector2(-2.6, -1.4),
+	])
+	r_fore.color = Color(0.42, 0.44, 0.50, 1)   # steel vambrace on the forearm
+	body.add_child(r_fore)
+	var r_hand := Polygon2D.new()
+	r_hand.polygon = _ellipse_polygon(3.0, 2.8)
+	r_hand.color = Color(0.12, 0.04, 0.05, 1)   # near-black gauntlet on the shaft
+	r_hand.position = grip + Vector2(0, 0.6)
+	body.add_child(r_hand)
+
+	# Red lance held to the leading side — long shaft with a bright red tip (polearm)
 	var weapon := Node2D.new()
 	weapon.position = Vector2(facing * 15, -8)
 	body.add_child(weapon)
@@ -724,6 +820,12 @@ func _build_boss(body: Node2D, facing := 1) -> void:
 	shaft.width = 4.5
 	shaft.default_color = Color(0.28, 0.08, 0.09, 1)   # dark red shaft
 	weapon.add_child(shaft)
+	var guard := Polygon2D.new()
+	guard.polygon = PackedVector2Array([
+		Vector2(-6.5, 3.0), Vector2(6.5, 3.0), Vector2(5.0, 6.4), Vector2(-5.0, 6.4),
+	])
+	guard.color = Color(0.55, 0.58, 0.65, 1)   # steel crossguard where the hand grips
+	weapon.add_child(guard)
 	var tip := Polygon2D.new()
 	tip.polygon = PackedVector2Array([Vector2(-3.6, -26), Vector2(3.6, -26), Vector2(0, -38)])
 	tip.color = Color(1.00, 0.20, 0.14, 1)   # bright red lance tip
