@@ -424,11 +424,11 @@ func _fire_projectile(direction: Vector2) -> void:
 
 ## Lays a fire/ice/lightning ground field at the player's position instead of firing —
 ## called by magician enemies ~10% of the time. Standing inside deals DoT damage per tick.
+## Visually, one large field is faked with a cluster of small fields (same shape) that overlap
+## into a single area; only the center sub-field owns DoT so overlapping edges never double-hit.
 func _spawn_ground_field(direction: Vector2) -> void:
 	if player_ref == null or not is_instance_valid(player_ref):
 		return
-	var field := GroundField.new()
-	field.name = "GroundField"
 	var element: String = ["fire", "ice", "lightning"][randi() % 3]
 	# DoT ticks at ~30% of the enemy's attack per tick — full-attack ticks made fields far too deadly.
 	var base_dmg: int = 10
@@ -437,12 +437,29 @@ func _spawn_ground_field(direction: Vector2) -> void:
 	var tick_dmg: int = int(base_dmg * 0.3)
 	if tick_dmg < 1:
 		tick_dmg = 1
-	field.setup(element, 90.0, 3.5, tick_dmg)
-	var container := get_tree().current_scene
-	if container == null:
-		container = get_parent() if get_parent() != null else get_tree().root
-	container.add_child(field)
-	field.global_position = player_ref.global_position
+
+	const OVERALL_RADIUS := 95.0   # effective hit area of the whole cluster (px)
+	var center_pos := player_ref.global_position
+	var offsets := [Vector2(0, 0)]
+	for i in range(6):
+		var a := TAU * (float(i) / 6.0) + randf() * 0.5
+		var dist := 52.0 + randf() * 10.0
+		offsets.append(Vector2(cos(a), sin(a)) * dist)
+
+	for i in range(offsets.size()):
+		var field := GroundField.new()
+		field.name = "GroundField" if i == 0 else "GroundField_%d" % i
+		var is_owner := (i == 0)
+		# Center sub-field owns DoT with the overall cluster radius; edge fields are visual-only.
+		var field_damage: int = tick_dmg if is_owner else 0
+		field.setup(element, 38.0 + randf() * 6.0, 3.5, field_damage)
+		if is_owner:
+			field.damage_radius = OVERALL_RADIUS
+		var container := get_tree().current_scene
+		if container == null:
+			container = get_parent() if get_parent() != null else get_tree().root
+		container.add_child(field)
+		field.global_position = center_pos + offsets[i]
 
 func take_damage(amount: int) -> void:
 	if not is_alive:

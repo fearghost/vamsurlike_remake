@@ -15,7 +15,8 @@ const BOLT_REGEN := 0.12         # lightning bolt regeneration interval (seconds
 @export var element: String = "fire"        # "fire" | "ice" | "lightning"
 @export var radius: float = 90.0             # field radius in px
 @export var duration: float = 3.5            # active lifetime (seconds) - DoT ticks only while this elapses
-@export var tick_damage: int = 10            # damage per tick
+@export var tick_damage: int = 10            # damage per tick (<= 0 disables DoT - visual-only sub-field)
+var damage_radius: float = -1.0               # if > 0, hit check uses this instead of radius (cluster owner field)
 
 var _elapsed := 0.0
 var _tick_timer := 0.0
@@ -377,14 +378,17 @@ func _update_lightning(delta: float, t: float) -> void:
 
 
 func _apply_dot() -> void:
+	if tick_damage <= 0:
+		return
 	var tree := get_tree()
 	if tree == null:
 		return
+	var effective_radius := damage_radius if damage_radius > 0.0 else radius
 	for p in tree.get_nodes_in_group("player"):
 		if not is_instance_valid(p) or not (p is Node2D):
 			continue
 		var d := global_position.distance_to((p as Node2D).global_position)
-		if d < radius + 20.0:   # small forgiveness margin (player body ~40px wide, center-based check)
+		if d < effective_radius + 20.0:   # small forgiveness margin (player body ~40px wide, center-based check)
 			var stats := p.get_node_or_null("PlayerStats")
 			if stats != null and stats.has_method("take_damage"):
 				stats.take_damage(tick_damage)
