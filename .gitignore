@@ -11,3 +11,6 @@ Thumbs.db
 
 # Save data (user://)
 save_data.json
+
+# Local source image (portrait asset lives in vamsurlike_remake/assets/sprites/iolin_portrait.png)
+aaaaa.png
