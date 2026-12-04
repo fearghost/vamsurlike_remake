@@ -74,6 +74,10 @@ func _add_poly(parent: Node2D, polygon: PackedVector2Array, color: Color, pos: V
 
 
 func _build(data: CharacterData, facing := 1) -> void:
+	if data != null and data.character_id == "female_knight":
+		# Iolin gets a dedicated SD-blend redraw (bigger head, defined legs/limbs, flowing hair) — same footprint as the generic figure.
+		_build_iolin(data, facing)
+		return
 	var hx := facing * 2.5   # head features shift toward the movement direction (slight turn, not full profile)
 	var fx := facing * 2.0   # face/visor details shift slightly less
 	# Ground shadow — light from upper-left, so the shadow falls lower-right and peeks out below the base
@@ -180,6 +184,177 @@ func _build(data: CharacterData, facing := 1) -> void:
 	])
 	_add_poly(arm, blade, data.sword_blade_color)
 	# Center ridge — thin lighter stripe down the blade (reads as a polished edge)
+	var ridge := PackedVector2Array([
+		Vector2(7.0, -1.0), Vector2(29.5, -0.6), Vector2(29.5, 0.6), Vector2(7.0, 1.0),
+	])
+	_add_poly(arm, ridge, data.sword_blade_color.lightened(0.30))
+
+
+## Iolin (female_knight) — SD-blend redraw based on the character portrait illustration:
+## bigger head, defined legs with boots, flowing hair past the shoulders, white armor + blue cape.
+## Same overall footprint as the generic figure (~49px wide × ~40px tall local units) so gameplay size is unchanged.
+func _build_iolin(data: CharacterData, facing := 1) -> void:
+	var hx := facing * 2.5   # head features shift toward movement direction (slight turn, not full profile)
+	var fx := facing * 2.0   # face details shift slightly less
+	# Ground shadow — light from upper-left, so the shadow falls lower-right and peeks out below the base
+	var shadow := Polygon2D.new()
+	shadow.polygon = _ellipse_polygon(13.0, 5.0)
+	shadow.color = Color(0, 0, 0, 0.30)
+	shadow.position = Vector2(3, 11.5)
+	add_child(shadow)
+
+	# Cape — flows behind the figure down past the feet (drawn first so it sits under everything else)
+	var cape := PackedVector2Array([
+		Vector2(-10.0, -8.5), Vector2(10.0, -8.5),
+		Vector2(14.5, 2.5), Vector2(11.5, 13.5), Vector2(4.5, 15.5),
+		Vector2(0.0, 16.5), Vector2(-4.5, 15.5), Vector2(-11.5, 13.5),
+		Vector2(-14.5, 2.5),
+	])
+	_add_poly(self, cape, data.cape_color)
+	var cape_shade := PackedVector2Array([
+		Vector2(-8.0, -7.0), Vector2(8.0, -7.0),
+		Vector2(10.5, 1.5), Vector2(8.5, 11.5), Vector2(3.0, 12.8),
+		Vector2(-3.0, 12.8), Vector2(-8.5, 11.5), Vector2(-10.5, 1.5),
+	])
+	_add_poly(self, cape_shade, data.cape_color.darkened(0.35))
+	var cape_sheen := PackedVector2Array([
+		Vector2(-9.5, -7.5), Vector2(-4.0, -7.5),
+		Vector2(-6.0, 2.0), Vector2(-8.0, 10.5), Vector2(-10.0, 1.5),
+	])
+	_add_poly(self, cape_sheen, data.cape_color.lightened(0.30))
+
+	# Legs — two armored legs with knee caps and dark boot tips (drawn before the chest plate so it overlaps their tops)
+	var steel := Color(0.58, 0.60, 0.66, 1)
+	var leg_l := PackedVector2Array([
+		Vector2(-7.2, 3.0), Vector2(-1.2, 3.0), Vector2(-1.9, 11.5), Vector2(-6.6, 11.5),
+	])
+	_add_poly(self, leg_l, steel)
+	var leg_r := PackedVector2Array([
+		Vector2(1.2, 3.0), Vector2(7.2, 3.0), Vector2(6.6, 11.5), Vector2(1.9, 11.5),
+	])
+	_add_poly(self, leg_r, steel)
+	var knee_l := PackedVector2Array([
+		Vector2(-6.8, 5.5), Vector2(-1.6, 5.5), Vector2(-2.0, 7.6), Vector2(-6.4, 7.6),
+	])
+	_add_poly(self, knee_l, Color(0.78, 0.80, 0.86, 1))
+	var knee_r := PackedVector2Array([
+		Vector2(1.6, 5.5), Vector2(6.8, 5.5), Vector2(6.4, 7.6), Vector2(2.0, 7.6),
+	])
+	_add_poly(self, knee_r, Color(0.78, 0.80, 0.86, 1))
+	var boot_l := PackedVector2Array([
+		Vector2(-7.3, 10.8), Vector2(-1.5, 10.8), Vector2(-1.2, 13.8), Vector2(-7.9, 13.8),
+	])
+	_add_poly(self, boot_l, Color(0.16, 0.17, 0.20, 1))
+	var boot_r := PackedVector2Array([
+		Vector2(1.5, 10.8), Vector2(7.3, 10.8), Vector2(7.9, 13.8), Vector2(1.2, 13.8),
+	])
+	_add_poly(self, boot_r, Color(0.16, 0.17, 0.20, 1))
+
+	# Chest plate — white armored trapezoid with a steel rim and upper-left sheen (light source from the left)
+	var chest := PackedVector2Array([
+		Vector2(-11.5, -9.0), Vector2(11.5, -9.0),
+		Vector2(8.0, 6.0), Vector2(-8.0, 6.0),
+	])
+	_add_poly(self, chest, data.armor_color)
+	var chest_sheen := PackedVector2Array([
+		Vector2(-10.0, -8.0), Vector2(0.5, -8.0),
+		Vector2(-1.5, 2.0), Vector2(-7.5, 2.0),
+	])
+	_add_poly(self, chest_sheen, data.armor_color.lightened(0.25))
+	var rim := PackedVector2Array([
+		Vector2(-8.0, 4.6), Vector2(8.0, 4.6),
+		Vector2(7.6, 6.0), Vector2(-7.6, 6.0),
+	])
+	_add_poly(self, rim, Color(0.40, 0.42, 0.50, 1))
+
+	# Pauldrons — angular plates on either shoulder (drawn over chest edges and cape tops)
+	for side in [-1, 1]:
+		var pauldron := PackedVector2Array([
+			Vector2(side * 8.5, -10.5), Vector2(side * 15.5, -9.0),
+			Vector2(side * 14.0, -3.0), Vector2(side * 7.5, -4.0),
+		])
+		_add_poly(self, pauldron, Color(0.78, 0.80, 0.86, 1))
+		var pauldron_hi := PackedVector2Array([
+			Vector2(side * 9.5, -10.2), Vector2(side * 15.0, -8.6),
+			Vector2(side * 13.6, -6.2), Vector2(side * 9.5, -6.4),
+		])
+		_add_poly(self, pauldron_hi, Color(0.96, 0.97, 1.00, 1))
+
+	# Neck — small skin trapezoid between head and chest
+	var neck := PackedVector2Array([
+		Vector2(-3.5, -12.5), Vector2(3.5, -12.5),
+		Vector2(2.8, -9.0), Vector2(-2.8, -9.0),
+	])
+	_add_poly(self, neck, data.skin_color)
+
+	# Hair back mass — big flowing shape behind the face and past the shoulders (drawn before the face so it frames it)
+	var hair_back := PackedVector2Array([
+		Vector2(-7.5 + hx, -22.0), Vector2(7.5 + hx, -22.0),
+		Vector2(10.5 + hx, -13.0), Vector2(9.5 + hx, 1.5), Vector2(4.5 + hx, 3.0),
+		Vector2(0.0 + hx, 2.0), Vector2(-4.5 + hx, 3.0), Vector2(-9.5 + hx, 1.5),
+		Vector2(-10.5 + hx, -13.0),
+	])
+	_add_poly(self, hair_back, data.hair_color)
+
+	# Face — skin ellipse drawn over the hair mass (SD blend: larger head relative to body)
+	var face := Polygon2D.new()
+	face.polygon = _ellipse_polygon(6.0, 5.4)
+	face.color = data.skin_color
+	face.position = Vector2(hx, -15.8)
+	add_child(face)
+
+	# Eyes — two small dark slits (subtle SD detail; male path has none, female reads better with them)
+	for side in [-1, 1]:
+		var eye := PackedVector2Array([
+			Vector2(side * 2.6 + fx - 0.9, -15.3), Vector2(side * 2.6 + fx + 0.9, -15.3),
+			Vector2(side * 2.6 + fx + 0.7, -14.4), Vector2(side * 2.6 + fx - 0.7, -14.4),
+		])
+		_add_poly(self, eye, Color(0.10, 0.08, 0.10, 1))
+
+	# Headband across the forehead — white band with a small blue gem (knight's headband over the hairline)
+	var band := PackedVector2Array([
+		Vector2(-6.2 + hx, -19.8), Vector2(6.2 + hx, -19.8),
+		Vector2(5.3 + hx, -17.9), Vector2(-5.3 + hx, -17.9),
+	])
+	_add_poly(self, band, data.band_color)
+	var gem := PackedVector2Array([
+		Vector2(0.0 + hx, -20.6), Vector2(1.7 + hx, -18.95),
+		Vector2(0.0 + hx, -17.3), Vector2(-1.7 + hx, -18.95),
+	])
+	_add_poly(self, gem, Color(0.16, 0.32, 0.95, 1))
+
+	# Front side locks — two strands hanging down past the shoulders in front of the chest edges
+	if data.side_locks:
+		for side in [-1, 1]:
+			var lock := PackedVector2Array([
+				Vector2(side * 5.0 + fx, -18.0), Vector2(side * 8.2 + fx, -16.0),
+				Vector2(side * 7.6 + fx, 3.0), Vector2(side * 4.8 + fx, 4.2),
+			])
+			_add_poly(self, lock, data.hair_color)
+			var lock_sheen := PackedVector2Array([
+				Vector2(side * 5.9 + fx, -17.2), Vector2(side * 7.1 + fx, -16.2),
+				Vector2(side * 6.4 + fx, -0.5), Vector2(side * 5.3 + fx, -0.1),
+			])
+			_add_poly(self, lock_sheen, Color(0.15, 0.12, 0.16, 1))
+
+	# Sword held forward toward the leading side — same pose/geometry as the generic figure so combat feel is unchanged
+	var arm := Node2D.new()
+	arm.name = "SwordArm"
+	arm.position = Vector2(facing * 9, -6)
+	arm.rotation = (-0.62 if facing == 1 else PI + 0.62)
+	add_child(arm)
+	var grip := PackedVector2Array([
+		Vector2(-3.5, -1.6), Vector2(2.5, -1.6), Vector2(2.5, 1.6), Vector2(-3.5, 1.6),
+	])
+	_add_poly(arm, grip, Color(0.24, 0.18, 0.14, 1))
+	var guard := PackedVector2Array([
+		Vector2(2.5, -4.6), Vector2(6.5, -4.6), Vector2(6.5, 4.6), Vector2(2.5, 4.6),
+	])
+	_add_poly(arm, guard, data.sword_guard_color)
+	var blade := PackedVector2Array([
+		Vector2(6.5, -3.0), Vector2(30.0, -1.4), Vector2(34.5, 0.0), Vector2(30.0, 1.4), Vector2(6.5, 3.0),
+	])
+	_add_poly(arm, blade, data.sword_blade_color)
 	var ridge := PackedVector2Array([
 		Vector2(7.0, -1.0), Vector2(29.5, -0.6), Vector2(29.5, 0.6), Vector2(7.0, 1.0),
 	])
