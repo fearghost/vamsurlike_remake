@@ -303,14 +303,20 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 	])
 	_add_poly(self, neck, data.skin_color)
 
-	# Hair back mass — flowing shape behind the face and past the shoulders (drawn before the face so it frames it)
-	var hair_back := PackedVector2Array([
-		Vector2(-6.8 + hx, -19.5), Vector2(6.8 + hx, -19.5),
-		Vector2(9.4 + hx, -12.0), Vector2(8.6 + hx, 1.5), Vector2(4.2 + hx, 3.0),
-		Vector2(0.0 + hx, 2.2), Vector2(-4.2 + hx, 3.0), Vector2(-8.6 + hx, 1.5),
-		Vector2(-9.4 + hx, -12.0),
-	])
-	_add_poly(self, hair_back, data.hair_color)
+	# Scalp — rounded hair cap behind the face so it frames a front view (drawn before the face)
+	var scalp := Polygon2D.new()
+	scalp.polygon = _ellipse_polygon(5.9, 4.9)
+	scalp.color = data.hair_color
+	scalp.position = Vector2(hx, -16.5)
+	add_child(scalp)
+
+	# Side hair masses — narrow strands falling past the shoulders along the chest edges (never over the chest center)
+	for side in [-1, 1]:
+		var mass := PackedVector2Array([
+			Vector2(side * 5.8 + hx, -18.0), Vector2(side * 8.6 + hx, -15.5),
+			Vector2(side * 8.1 + hx, 1.0), Vector2(side * 5.9 + hx, 1.8),
+		])
+		_add_poly(self, mass, data.hair_color)
 
 	# Face — skin ellipse (midway between SD and realistic: smaller head relative to body than the old redraw)
 	var face := Polygon2D.new()
@@ -319,19 +325,26 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 	face.position = Vector2(hx, -14.6)
 	add_child(face)
 
-	# Eyes — two small dark slits (subtle detail; female reads better with them than the male path)
+	# Eyes — two small dark slits in the upper half of the face (subtle detail; female reads better with them than the male path)
 	for side in [-1, 1]:
 		var eye := PackedVector2Array([
-			Vector2(side * 2.0 + fx - 0.8, -14.3), Vector2(side * 2.0 + fx + 0.8, -14.3),
-			Vector2(side * 2.0 + fx + 0.6, -13.5), Vector2(side * 2.0 + fx - 0.6, -13.5),
+			Vector2(side * 2.0 + fx - 0.8, -16.9), Vector2(side * 2.0 + fx + 0.8, -16.9),
+			Vector2(side * 2.0 + fx + 0.6, -16.1), Vector2(side * 2.0 + fx - 0.6, -16.1),
 		])
 		_add_poly(self, eye, Color(0.10, 0.08, 0.10, 1))
 
-	# Gold crown — flame-like peaks across the forehead (echoes the portrait's golden crown)
+	# Mouth — tiny dark-rose slit in the lower half of the face (front-facing cue; matches the portrait's gentle lips)
+	var mouth := PackedVector2Array([
+		Vector2(hx - 1.3, -12.7), Vector2(hx + 1.3, -12.7),
+		Vector2(hx + 0.9, -12.05), Vector2(hx - 0.9, -12.05),
+	])
+	_add_poly(self, mouth, Color(0.45, 0.20, 0.24, 1))
+
+	# Gold crown — flame-like peaks rising above the hairline (echoes the portrait's golden crown)
 	var crown := PackedVector2Array([
-		Vector2(-4.9 + hx, -17.6), Vector2(-3.1 + hx, -20.6), Vector2(-1.5 + hx, -18.0),
-		Vector2(0.0 + hx, -21.4), Vector2(1.5 + hx, -18.0), Vector2(3.1 + hx, -20.6),
-		Vector2(4.9 + hx, -17.6), Vector2(4.6 + hx, -16.6), Vector2(-4.6 + hx, -16.6),
+		Vector2(-4.9 + hx, -18.8), Vector2(-3.1 + hx, -22.7), Vector2(-1.5 + hx, -19.3),
+		Vector2(0.0 + hx, -23.4), Vector2(1.5 + hx, -19.3), Vector2(3.1 + hx, -22.7),
+		Vector2(4.9 + hx, -18.8), Vector2(4.6 + hx, -17.5), Vector2(-4.6 + hx, -17.5),
 	])
 	_add_poly(self, crown, Color(0.88, 0.72, 0.28, 1))
 
