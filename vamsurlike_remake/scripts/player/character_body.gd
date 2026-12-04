@@ -203,6 +203,12 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 	shadow.color = Color(0, 0, 0, 0.30)
 	shadow.position = Vector2(3, 14.0)
 	add_child(shadow)
+	# Darker core under the feet — grounds the figure on the ground plane (quarter-view depth cue)
+	var shadow_core := Polygon2D.new()
+	shadow_core.polygon = _ellipse_polygon(7.0, 2.4)
+	shadow_core.color = Color(0, 0, 0, 0.28)
+	shadow_core.position = Vector2(3.5, 14.6)
+	add_child(shadow_core)
 
 	# Cape — flows behind the figure down past the feet (drawn first so it sits under everything else)
 	var cape := PackedVector2Array([
@@ -223,6 +229,23 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 		Vector2(-6.2, 1.5), Vector2(-8.0, 10.0), Vector2(-10.2, 1.5),
 	])
 	_add_poly(self, cape_sheen, data.cape_color.lightened(0.30))
+	# Right-side shadow strip — light from upper-left so the right edge falls into shade (quarter-view depth cue)
+	var cape_right := PackedVector2Array([
+		Vector2(5.0, -7.5), Vector2(9.8, -7.5),
+		Vector2(11.6, 1.5), Vector2(8.6, 10.4), Vector2(4.6, 12.3), Vector2(3.0, 1.5),
+	])
+	_add_poly(self, cape_right, data.cape_color.darkened(0.45))
+	# Two fold lines — thin darker strands following the drape so it reads as fabric, not a flat sheet
+	var fold_l := PackedVector2Array([
+		Vector2(-3.6, -7.0), Vector2(-2.4, -7.0),
+		Vector2(-3.9, 1.5), Vector2(-5.4, 10.6), Vector2(-6.8, 1.5),
+	])
+	_add_poly(self, fold_l, data.cape_color.darkened(0.55))
+	var fold_r := PackedVector2Array([
+		Vector2(3.4, -7.0), Vector2(4.6, -7.0),
+		Vector2(5.9, 1.5), Vector2(6.8, 10.9), Vector2(8.2, 1.5),
+	])
+	_add_poly(self, fold_r, data.cape_color.darkened(0.55))
 
 	# Legs — two armored legs with knee caps and dark boot tips (drawn before the chest plate so it overlaps their tops)
 	var steel := Color(0.58, 0.60, 0.66, 1)
@@ -250,6 +273,34 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 		Vector2(1.6, 11.4), Vector2(7.0, 11.4), Vector2(7.5, 14.3), Vector2(1.3, 14.3),
 	])
 	_add_poly(self, boot_r, Color(0.16, 0.17, 0.20, 1))
+	# Outer light stripe on the left leg — upper-left light source (quarter-view depth cue)
+	var leg_l_hi := PackedVector2Array([
+		Vector2(-6.8, 3.5), Vector2(-5.4, 3.5), Vector2(-5.9, 12.0), Vector2(-6.3, 12.0),
+	])
+	_add_poly(self, leg_l_hi, Color(0.74, 0.76, 0.82, 1))
+	# Inner shadow strip between the two legs — separates them from the chest plate (depth cue)
+	var leg_gap := PackedVector2Array([
+		Vector2(-1.4, 3.5), Vector2(1.4, 3.5), Vector2(1.9, 12.0), Vector2(-1.9, 12.0),
+	])
+	_add_poly(self, leg_gap, Color(0.30, 0.31, 0.36, 1))
+	# Knee cap highlights — small bright arcs on the upper-left of each knee (light source from the left)
+	var knee_l_hi := PackedVector2Array([
+		Vector2(-6.4, 6.0), Vector2(-3.9, 6.0), Vector2(-4.1, 7.0), Vector2(-6.1, 7.0),
+	])
+	_add_poly(self, knee_l_hi, Color(0.92, 0.93, 0.97, 1))
+	var knee_r_hi := PackedVector2Array([
+		Vector2(1.8, 6.0), Vector2(4.3, 6.0), Vector2(4.5, 7.0), Vector2(2.1, 7.0),
+	])
+	_add_poly(self, knee_r_hi, Color(0.92, 0.93, 0.97, 1))
+	# Boot rim highlights — small bright strip along the top edge of each boot (light from above-left)
+	var boot_l_hi := PackedVector2Array([
+		Vector2(-7.0, 11.4), Vector2(-1.6, 11.4), Vector2(-1.55, 12.15), Vector2(-6.95, 12.15),
+	])
+	_add_poly(self, boot_l_hi, Color(0.42, 0.43, 0.50, 1))
+	var boot_r_hi := PackedVector2Array([
+		Vector2(1.6, 11.4), Vector2(7.0, 11.4), Vector2(6.95, 12.15), Vector2(1.65, 12.15),
+	])
+	_add_poly(self, boot_r_hi, Color(0.42, 0.43, 0.50, 1))
 
 	# Chest plate — white armored trapezoid with a steel rim and upper-left sheen (light source from the left)
 	var chest := PackedVector2Array([
@@ -262,6 +313,12 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 		Vector2(-1.6, 2.2), Vector2(-6.8, 2.2),
 	])
 	_add_poly(self, chest_sheen, data.armor_color.lightened(0.25))
+	# Right-edge dark rim — light from upper-left so the right side falls into shade (quarter-view depth cue)
+	var chest_right := PackedVector2Array([
+		Vector2(4.5, -8.5), Vector2(10.5, -8.5),
+		Vector2(7.6, 4.8), Vector2(3.9, 4.8),
+	])
+	_add_poly(self, chest_right, data.armor_color.darkened(0.28))
 	var rim := PackedVector2Array([
 		Vector2(-7.4, 3.6), Vector2(7.4, 3.6),
 		Vector2(7.1, 4.8), Vector2(-7.1, 4.8),
@@ -269,6 +326,11 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 	_add_poly(self, rim, Color(0.40, 0.42, 0.50, 1))
 
 	# Gold filigree accent — small diamond at the chest center (echoes the portrait's gold ornamentation)
+	var filigree_outline := PackedVector2Array([
+		Vector2(fx * 0.5, -4.9), Vector2(2.15 + fx * 0.5, -2.6),
+		Vector2(fx * 0.5, -0.3), Vector2(-2.15 + fx * 0.5, -2.6),
+	])
+	_add_poly(self, filigree_outline, Color(0.42, 0.32, 0.12, 1))
 	var filigree := PackedVector2Array([
 		Vector2(fx * 0.5, -4.6), Vector2(1.9 + fx * 0.5, -2.6),
 		Vector2(fx * 0.5, -0.6), Vector2(-1.9 + fx * 0.5, -2.6),
@@ -277,6 +339,12 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 
 	# Pauldrons — angular plates on either shoulder (drawn over chest edges and cape tops)
 	for side in [-1, 1]:
+		# Drop shadow onto the chest beneath each pauldron — grounds the shoulder plates (quarter-view depth cue)
+		var p_shadow := PackedVector2Array([
+			Vector2(side * 7.6, -3.9), Vector2(side * 13.9, -3.1),
+			Vector2(side * 12.8, -1.4), Vector2(side * 7.6, -2.5),
+		])
+		_add_poly(self, p_shadow, Color(0, 0, 0, 0.22))
 		var pauldron := PackedVector2Array([
 			Vector2(side * 7.8, -10.0), Vector2(side * 15.0, -8.6),
 			Vector2(side * 13.4, -3.2), Vector2(side * 7.0, -4.2),
@@ -287,6 +355,12 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 			Vector2(side * 12.9, -6.3), Vector2(side * 8.9, -6.5),
 		])
 		_add_poly(self, pauldron_hi, Color(0.96, 0.97, 1.00, 1))
+		# Bottom rim — darker strip along the lower edge of each plate (depth cue)
+		var p_rim := PackedVector2Array([
+			Vector2(side * 7.0, -4.6), Vector2(side * 13.5, -3.9),
+			Vector2(side * 12.9, -3.1), Vector2(side * 7.4, -3.8),
+		])
+		_add_poly(self, p_rim, Color(0.55, 0.57, 0.64, 1))
 
 	# Blue cowl — high collar wrapping the neck (deep royal blue like the portrait's scarf)
 	var cowl := PackedVector2Array([
@@ -295,6 +369,18 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 		Vector2(-4.0 + fx * 0.4, -8.0), Vector2(-7.6 + fx * 0.4, -9.3),
 	])
 	_add_poly(self, cowl, data.cape_color)
+	# Left highlight strip along the upper edge — light from upper-left (quarter-view depth cue)
+	var cowl_hi := PackedVector2Array([
+		Vector2(-6.3 + fx * 0.4, -11.7), Vector2(0.5 + fx * 0.4, -11.7),
+		Vector2(-1.8 + fx * 0.4, -9.6), Vector2(-6.3 + fx * 0.4, -10.2),
+	])
+	_add_poly(self, cowl_hi, data.cape_color.lightened(0.32))
+	# Bottom fold line — darker strip along the lower edge (depth cue)
+	var cowl_fold := PackedVector2Array([
+		Vector2(-6.8 + fx * 0.4, -9.5), Vector2(6.8 + fx * 0.4, -9.5),
+		Vector2(4.1 + fx * 0.4, -7.9), Vector2(-4.1 + fx * 0.4, -7.9),
+	])
+	_add_poly(self, cowl_fold, data.cape_color.darkened(0.40))
 
 	# Neck — small skin trapezoid between head and chest (mostly hidden by the cowl)
 	var neck := PackedVector2Array([
@@ -309,6 +395,12 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 	scalp.color = data.hair_color
 	scalp.position = Vector2(hx, -16.5)
 	add_child(scalp)
+	# Hair sheen arc — thin lighter strip along the upper-left of the cap (light from upper-left, quarter-view depth cue)
+	var scalp_sheen := PackedVector2Array([
+		Vector2(hx - 5.0, -18.6), Vector2(hx + 1.5, -20.9),
+		Vector2(hx + 3.4, -19.7), Vector2(hx - 3.8, -17.3),
+	])
+	_add_poly(self, scalp_sheen, Color(0.20, 0.16, 0.22, 1))
 
 	# Side hair masses — narrow strands falling past the shoulders along the chest edges (never over the chest center)
 	for side in [-1, 1]:
@@ -317,6 +409,12 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 			Vector2(side * 8.1 + hx, 1.0), Vector2(side * 5.9 + hx, 1.8),
 		])
 		_add_poly(self, mass, data.hair_color)
+		# Inner-edge shadow strip — the inner side of each strand falls into shade (quarter-view depth cue)
+		var mass_inner := PackedVector2Array([
+			Vector2(side * 5.8 + hx, -17.6), Vector2(side * 7.0 + hx, -16.4),
+			Vector2(side * 6.9 + hx, 1.3), Vector2(side * 5.9 + hx, 1.8),
+		])
+		_add_poly(self, mass_inner, Color(0.03, 0.02, 0.04, 1))
 
 	# Face — skin ellipse (midway between SD and realistic: smaller head relative to body than the old redraw)
 	var face := Polygon2D.new()
@@ -324,6 +422,18 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 	face.color = data.skin_color
 	face.position = Vector2(hx, -14.6)
 	add_child(face)
+	# Right-side cheek shading — thin strip hugging the right rim of the face (light from upper-left)
+	var cheek := PackedVector2Array([
+		Vector2(hx + 3.4, -18.0), Vector2(hx + 4.55, -16.6),
+		Vector2(hx + 4.55, -13.4), Vector2(hx + 3.7, -11.9), Vector2(hx + 2.85, -14.0),
+	])
+	_add_poly(self, cheek, data.skin_color.darkened(0.18))
+	# Forehead highlight arc — thin lighter strip along the upper-left of the face (light from above)
+	var brow := PackedVector2Array([
+		Vector2(hx - 3.9, -17.6), Vector2(hx + 0.8, -18.7),
+		Vector2(hx + 1.4, -17.5), Vector2(hx - 3.2, -16.6),
+	])
+	_add_poly(self, brow, data.skin_color.lightened(0.18))
 
 	# Eyes — two small dark slits in the upper half of the face (subtle detail; female reads better with them than the male path)
 	for side in [-1, 1]:
@@ -332,6 +442,12 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 			Vector2(side * 2.0 + fx + 0.6, -16.1), Vector2(side * 2.0 + fx - 0.6, -16.1),
 		])
 		_add_poly(self, eye, Color(0.10, 0.08, 0.10, 1))
+		# Catchlight dot — tiny bright pixel in the upper-left of each slit (alive/dimensional cue)
+		var catch := PackedVector2Array([
+			Vector2(side * 2.0 + fx - 0.45, -16.75), Vector2(side * 2.0 + fx - 0.05, -16.75),
+			Vector2(side * 2.0 + fx - 0.1, -16.35), Vector2(side * 2.0 + fx - 0.45, -16.35),
+		])
+		_add_poly(self, catch, Color(0.95, 0.92, 0.88, 1))
 
 	# Mouth — tiny dark-rose slit in the lower half of the face (front-facing cue; matches the portrait's gentle lips)
 	var mouth := PackedVector2Array([
@@ -347,6 +463,51 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 		Vector2(4.9 + hx, -18.8), Vector2(4.6 + hx, -17.5), Vector2(-4.6 + hx, -17.5),
 	])
 	_add_poly(self, crown, Color(0.88, 0.72, 0.28, 1))
+	# Peak left-slope highlights — thin bright strips along the light side of each peak (light from upper-left)
+	var peak_l := PackedVector2Array([
+		Vector2(-4.85 + hx, -18.75), Vector2(-3.15 + hx, -22.55),
+		Vector2(-2.6 + hx, -21.9), Vector2(-4.35 + hx, -18.45),
+	])
+	_add_poly(self, peak_l, Color(1.00, 0.88, 0.45, 1))
+	var peak_c := PackedVector2Array([
+		Vector2(-1.5 + hx, -19.35), Vector2(0.05 + hx, -23.25),
+		Vector2(0.55 + hx, -22.6), Vector2(-1.15 + hx, -18.95),
+	])
+	_add_poly(self, peak_c, Color(1.00, 0.88, 0.45, 1))
+	var peak_r := PackedVector2Array([
+		Vector2(1.55 + hx, -19.35), Vector2(3.05 + hx, -22.55),
+		Vector2(3.6 + hx, -21.9), Vector2(2.15 + hx, -18.95),
+	])
+	_add_poly(self, peak_r, Color(1.00, 0.88, 0.45, 1))
+	# Base band inner shade — darker strip along the forehead-side edge of the band (depth cue)
+	var crown_band := PackedVector2Array([
+		Vector2(-4.6 + hx, -17.95), Vector2(4.6 + hx, -17.95),
+		Vector2(4.55 + hx, -17.5), Vector2(-4.55 + hx, -17.5),
+	])
+	_add_poly(self, crown_band, Color(0.62, 0.50, 0.20, 1))
+	# Gem at the band center — dark outline + red core + white catchlight (royal depth cue)
+	var gem_outline := PackedVector2Array([
+		Vector2(hx, -19.45), Vector2(hx + 1.25, -18.15),
+		Vector2(hx, -16.85), Vector2(hx - 1.25, -18.15),
+	])
+	_add_poly(self, gem_outline, Color(0.30, 0.10, 0.12, 1))
+	var gem := PackedVector2Array([
+		Vector2(hx, -19.15), Vector2(hx + 0.95, -18.15),
+		Vector2(hx, -17.15), Vector2(hx - 0.95, -18.15),
+	])
+	_add_poly(self, gem, Color(0.78, 0.16, 0.22, 1))
+	var gem_hi := PackedVector2Array([
+		Vector2(hx - 0.35, -18.75), Vector2(hx + 0.05, -18.95),
+		Vector2(hx + 0.25, -18.45), Vector2(hx - 0.15, -18.3),
+	])
+	_add_poly(self, gem_hi, Color(1.00, 0.85, 0.80, 1))
+
+	# Chin shadow — dark strip along the top of the cowl/neck just below the jaw (grounds the head)
+	var chin_shadow := PackedVector2Array([
+		Vector2(hx - 2.6, -10.05), Vector2(hx + 2.6, -10.05),
+		Vector2(hx + 2.3, -9.35), Vector2(hx - 2.3, -9.35),
+	])
+	_add_poly(self, chin_shadow, Color(0, 0, 0, 0.25))
 
 	# Front side locks — two strands hanging down past the shoulders in front of the chest edges
 	if data.side_locks:
@@ -361,6 +522,12 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 				Vector2(side * 6.1 + fx, 0.5), Vector2(side * 5.0 + fx, 0.9),
 			])
 			_add_poly(self, lock_sheen, Color(0.15, 0.12, 0.16, 1))
+			# Strand separation line — thin darker strand down the center of each lock (flowing-hair cue)
+			var strand := PackedVector2Array([
+				Vector2(side * 5.9 + fx, -15.6), Vector2(side * 6.35 + fx, -15.4),
+				Vector2(side * 5.75 + fx, 3.0), Vector2(side * 5.35 + fx, 3.1),
+			])
+			_add_poly(self, strand, Color(0.03, 0.02, 0.04, 1))
 
 	# Sword held forward toward the leading side — same pose/geometry as before so combat feel is unchanged
 	var arm := Node2D.new()
@@ -368,6 +535,11 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 	arm.position = Vector2(facing * 9, -6)
 	arm.rotation = (-0.62 if facing == 1 else PI + 0.62)
 	add_child(arm)
+	# Soft drop shadow behind blade/guard — grounds the weapon (quarter-view depth cue)
+	var arm_shadow := PackedVector2Array([
+		Vector2(4.5, -3.9), Vector2(32.0, -2.1), Vector2(36.6, 0.8), Vector2(32.0, 3.1), Vector2(4.5, 4.9),
+	])
+	_add_poly(arm, arm_shadow, Color(0, 0, 0, 0.28))
 	var grip := PackedVector2Array([
 		Vector2(-3.5, -1.6), Vector2(2.5, -1.6), Vector2(2.5, 1.6), Vector2(-3.5, 1.6),
 	])
@@ -376,6 +548,11 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 		Vector2(2.5, -4.6), Vector2(6.5, -4.6), Vector2(6.5, 4.6), Vector2(2.5, 4.6),
 	])
 	_add_poly(arm, guard, data.sword_guard_color)
+	# Guard rim highlight — thin lighter strip along the top edge of the guard (light from above-left)
+	var guard_hi := PackedVector2Array([
+		Vector2(2.6, -4.5), Vector2(6.4, -4.5), Vector2(6.4, -3.65), Vector2(2.6, -3.65),
+	])
+	_add_poly(arm, guard_hi, data.sword_guard_color.lightened(0.35))
 	var blade := PackedVector2Array([
 		Vector2(6.5, -3.0), Vector2(30.0, -1.4), Vector2(34.5, 0.0), Vector2(30.0, 1.4), Vector2(6.5, 3.0),
 	])
@@ -384,3 +561,8 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 		Vector2(7.0, -1.0), Vector2(29.5, -0.6), Vector2(29.5, 0.6), Vector2(7.0, 1.0),
 	])
 	_add_poly(arm, ridge, data.sword_blade_color.lightened(0.30))
+	# Lower-edge shadow strip — thin darker band along the bottom edge of the blade (light from above)
+	var blade_lo := PackedVector2Array([
+		Vector2(6.5, 1.75), Vector2(29.8, 0.95), Vector2(29.8, 1.35), Vector2(6.5, 2.45),
+	])
+	_add_poly(arm, blade_lo, data.sword_blade_color.darkened(0.30))
