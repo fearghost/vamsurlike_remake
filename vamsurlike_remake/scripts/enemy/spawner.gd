@@ -15,10 +15,22 @@ const CHARGE_MIN_LEVEL := 5    # charger — fast rush attacker
 const KNIGHT_MIN_LEVEL := 10   # shieldbearer — slow, high defense, heavy hits
 const MAGE_MIN_LEVEL := 20     # hexweaver — ranged magic damage
 
+# Encirclement surge — every time the player reaches a multiple of SURGE_INTERVAL levels
+# (10/20/30/40) a large wave spawns all at once from off-screen in a ring around the
+# viewport and closes in on the player. The last surge is at level 40, right before the
+# boss at BOSS_LEVEL. Surge-only rules: no chargers, very few projectile enemies
+# (ranged/mage), and knights only in the final tier-4 (level 40) wave. Normal continuous
+# spawning above is untouched by any of this.
+const SURGE_INTERVAL := 10       # surges fire at levels 10, 20, 30, 40
+const SURGE_LAST_LEVEL := 40     # no surges beyond this level
+const SURGE_EDGE_MARGIN := 90.0  # px beyond the visible rect where surge enemies appear
+const SURGE_MAP_INSET := 24.0    # keep spawns inside map bounds so enemy physics never clamps them back on-screen
+
 var is_waving_active: bool = false
 var _elapsed: float = 0.0
 var _boss_spawned: bool = false
 var spawn_timer: Timer
+var _next_surge_level: int = 0   # 0 = not initialized yet; set lazily from the current player level
 
 
 func _ready() -> void:
@@ -31,6 +43,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_check_encirclement_surge()
 	if is_waving_active and not _boss_spawned:
 		_elapsed += delta
 
@@ -45,6 +58,7 @@ func start() -> void:
 	is_waving_active = true
 	_elapsed = 0.0
 	_boss_spawned = false
+	_next_surge_level = 0
 	# First enemy appears immediately so the stage starts with pressure.
 	request_next_spawn()
 	if not _boss_spawned:
@@ -124,6 +138,148 @@ func _spawn_one(level: int) -> void:
 	if data == null:
 		return
 	_instantiate(data, _get_random_spawn_position())
+
+
+# ---------------------------------------------------------------------------
+# Encirclement surges — mass spawns at levels 10/20/30/40 (see SURGE_* consts).
+# Normal continuous spawning never goes through these functions.
+# ---------------------------------------------------------------------------
+
+## Fires one encirclement wave per crossed multiple of SURGE_INTERVAL. The next surge
+## level is initialized lazily from the current player level so re-entering a stage at
+## a higher level does not retroactively fire waves for levels already passed. Runs from
+## _process, so a surge caused by a level-up fires as soon as the skill-selection
+## overlay unpauses the tree.
+func _check_encirclement_surge() -> void:
+	if not is_waving_active or _boss_spawned:
+		return
+	var lvl := _player_level()
+	if _next_surge_level == 0:
+		_next_surge_level = (lvl / SURGE_INTERVAL + 1) * SURGE_INTERVAL
+		return
+	while lvl >= _next_surge_level and _next_surge_level <= SURGE_LAST_LEVEL:
+		_spawn_encirclement_wave(_next_surge_level / SURGE_INTERVAL, _next_surge_level)
+		_next_surge_level += SURGE_INTERVAL
+
+
+## Spawns the whole wave in one frame: a ring of enemies just outside the visible screen
+## that converges on the player through their normal chase AI.
+func _spawn_encirclement_wave(tier: int, trigger_level: int) -> void:
+	var ids := _surge_composition(tier)
+	if ids.is_empty():
+		return
+	var center := _surge_center()
+	var half := _surge_view_half_extents()
+	for id in ids:
+		_spawn_one_at(id, _offscreen_ring_position(center, half), tier)
+	print("Spawner: encirclement surge at level %d (tier %d) — %d enemies" % [trigger_level, tier, ids.size()])
+
+
+## Surge-only composition: chasers are the bulk, projectile enemies (ranged/mage) stay
+## very few, chargers never appear, and knights only in the final tier-4 (level 40) wave.
+func _surge_composition(tier: int) -> Array[String]:
+	var ids: Array[String] = []
+	var chase_count := 10 + tier * 5                          # 15 / 20 / 25 / 30
+	var ranged_count := 1                                     # projectile enemies stay "very few"
+	var mage_count := 1 if tier >= 3 else 0                   # hexweaver joins from tier 3 on
+	var knight_count := 4 if tier >= SURGE_LAST_LEVEL / SURGE_INTERVAL else 0  # final wave only
+	for i in range(chase_count):
+		ids.append("chase_01")
+	for i in range(ranged_count):
+		ids.append("ranged_01")
+	for i in range(mage_count):
+		ids.append("mage_01")
+	for i in range(knight_count):
+		ids.append("knight_01")
+	ids.shuffle()  # randomize ring placement so types don't cluster on one side
+	return ids
+
+
+## Instantiates one surge enemy. tier > 1 scales its stats (see _surge_scaled);
+## tier 1 keeps the cached resource untouched, exactly like normal spawning.
+func _spawn_one_at(id: String, pos: Vector2, tier: int) -> void:
+	var data := _load_enemy_by_id(id)
+	if data == null:
+		return
+	if tier > 1:
+		data = _surge_scaled(data, tier)
+	_instantiate(data, pos)
+
+
+## Duplicates the shared EnemyData and scales hp/attack/defense/speed per tier so every
+## surge level is stronger than the last. The cached .tres must never be mutated in place —
+## normal spawns and later surges share it.
+func _surge_scaled(data: EnemyData, tier: int) -> EnemyData:
+	var scaled := data.duplicate() as EnemyData
+	if scaled == null:
+		return data
+	var t := float(tier - 1)
+	scaled.hp = roundi(scaled.hp * (1.0 + 0.35 * t))           # 1.00 / 1.35 / 1.70 / 2.05
+	scaled.attack = roundi(scaled.attack * (1.0 + 0.25 * t))   # 1.00 / 1.25 / 1.50 / 1.75
+	scaled.defense = roundi(scaled.defense * (1.0 + 0.30 * t)) # 1.00 / 1.30 / 1.60 / 1.90
+	scaled.speed *= 1.0 + 0.05 * t                             # 1.00 / 1.05 / 1.10 / 1.15
+	return scaled
+
+
+## World-space point shown at the screen center — the surge ring is centered here so spawns
+## are guaranteed off-screen even when the camera clamps at a map edge.
+func _surge_center() -> Vector2:
+	var vp := get_viewport()
+	if vp != null:
+		var cam := vp.get_camera_2d()
+		if cam != null:
+			return cam.global_position
+	var tree := get_tree()
+	if tree != null:
+		for node in tree.get_nodes_in_group("player"):
+			if node is Node2D:
+				return (node as Node2D).global_position
+	return MapConfig.MAP_SIZE * 0.5
+
+
+## Visible half-extents in world units (viewport size divided by camera zoom), with the
+## design resolution as fallback for degenerate headless viewports.
+func _surge_view_half_extents() -> Vector2:
+	var size := Vector2(1280, 720)
+	var zoom := Vector2.ONE
+	var vp := get_viewport()
+	if vp != null:
+		var rect_size := vp.get_visible_rect().size
+		if rect_size.x > 0.0 and rect_size.y > 0.0:
+			size = rect_size
+		var cam := vp.get_camera_2d()
+		if cam != null and cam.zoom.x > 0.001 and cam.zoom.y > 0.001:
+			zoom = cam.zoom
+	return (size * 0.5) / zoom
+
+
+## A point on the perimeter of a rect expanded just beyond the visible screen. Candidates
+## outside the map are re-rolled: enemy physics clamps positions into map bounds, which
+## could pop an off-map spawn back onto the screen.
+func _offscreen_ring_position(center: Vector2, half: Vector2) -> Vector2:
+	var rw := half.x + SURGE_EDGE_MARGIN
+	var rh := half.y + SURGE_EDGE_MARGIN
+	var perim := 4.0 * (rw + rh)
+	for _attempt in range(40):
+		var t := randf() * perim
+		var p := Vector2.ZERO
+		if t < 2.0 * rw:
+			p = Vector2(-rw + t, -rh)                          # top edge
+		elif t < 2.0 * rw + 2.0 * rh:
+			p = Vector2(rw, -rh + (t - 2.0 * rw))              # right edge
+		elif t < 4.0 * rw + 2.0 * rh:
+			p = Vector2(rw - (t - 2.0 * rw - 2.0 * rh), rh)    # bottom edge
+		else:
+			p = Vector2(-rw, rh - (t - 4.0 * rw - 2.0 * rh))   # left edge
+		var world := center + p
+		var in_x := world.x >= SURGE_MAP_INSET and world.x <= MapConfig.MAP_SIZE.x - SURGE_MAP_INSET
+		var in_y := world.y >= SURGE_MAP_INSET and world.y <= MapConfig.MAP_SIZE.y - SURGE_MAP_INSET
+		if in_x and in_y:
+			return world
+	# Rare fallback (screen pinned near a map corner): bottom-right of the expanded rect.
+	var fx := clampf(center.x + rw, SURGE_MAP_INSET, MapConfig.MAP_SIZE.x - SURGE_MAP_INSET)
+	var fy := clampf(center.y + rh, SURGE_MAP_INSET, MapConfig.MAP_SIZE.y - SURGE_MAP_INSET)
+	return Vector2(fx, fy)
 
 
 func _spawn_boss(level: int) -> void:
