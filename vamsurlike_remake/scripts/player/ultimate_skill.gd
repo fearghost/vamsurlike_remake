@@ -303,25 +303,99 @@ func _styner_pillars() -> void:
 		_after(float(i) * 0.07, func() -> void: _styner_fire_pillar(pos))
 
 
+## Flame-tongue silhouette for the fire pillar: rounded wide base at y=0,
+## one bold side bulge per side (few notches read as licks at game scale —
+## fine zigzags read as cracks), tip finished with a rounding arc that
+## flicks sideways by `curl` instead of tapering to a needle point.
+## Half-width w, height h. Base sits on the ground line; tip reaches y=-h.
+func _flame_tongue_points(w: float, h: float, curl: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		Vector2(-w, 0.0),
+		Vector2(-w * 1.16, -h * 0.34),       # left bulge — widest, low
+		Vector2(-w * 0.78, -h * 0.58),       # gentle waist
+		Vector2(curl - w * 0.62, -h * 0.84), # tip approach (leans with curl)
+		Vector2(curl - w * 0.30, -h * 0.96), # tip arc — left of apex
+		Vector2(curl, -h),                    # apex
+		Vector2(curl + w * 0.34, -h * 0.95), # tip arc — right of apex
+		Vector2(curl + w * 0.66, -h * 0.82), # tip approach right
+		Vector2(w * 0.82, -h * 0.54),        # gentle waist right
+		Vector2(w * 1.12, -h * 0.30),        # right bulge — widest, low
+		Vector2(w, 0.0),
+	])
+
+
 func _styner_fire_pillar(world_pos: Vector2) -> void:
-	# 불기둥: 화염 코어가 솟구쳐오르고 위로 타오르다 꺼진다.
+	# Fire pillar: layered flame tongues surge up from a ground flash, flicker
+	# while burning, then drift upward and die out with rising embers.
+	var local := world_pos - global_position
+	# Ground flash pop at the eruption point (root-level so the column's rise tween cannot squash it).
+	var flash := Polygon2D.new()
+	flash.polygon = _circle_points(10.0, 14)
+	flash.color = Color(1.0, 0.95, 0.72, 0.9)
+	flash.position = local + Vector2(0.0, 16.0)
+	flash.scale = Vector2(1.3, 0.45)
+	add_child(flash)
+	var ftw := flash.create_tween()
+	ftw.tween_property(flash, "scale", Vector2(2.3, 0.8), 0.13).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
+	ftw.parallel().tween_property(flash, "modulate:a", 0.0, 0.13)
+	ftw.tween_callback(flash.queue_free)
+	# Lingering heat pool on the ground under the column.
+	var glow := Polygon2D.new()
+	glow.polygon = _circle_points(13.0, 16)
+	glow.color = Color(1.0, 0.45, 0.12, 0.4)
+	glow.position = local + Vector2(0.0, 18.0)
+	glow.scale = Vector2(1.5, 0.5)
+	add_child(glow)
+	var gtw := glow.create_tween()
+	gtw.tween_property(glow, "modulate:a", 0.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	gtw.tween_callback(glow.queue_free)
+	# Flame column: dark orange outer tongues -> orange mid -> gold core -> white-hot base.
 	var pillar := Node2D.new()
-	pillar.position = world_pos - global_position
+	pillar.position = local
 	pillar.scale = Vector2(1.0, 0.05)
-	var flame := Polygon2D.new()
-	flame.polygon = PackedVector2Array([Vector2(-16, 26), Vector2(-7, -30), Vector2(0, -64), Vector2(7, -30), Vector2(16, 26)])
-	flame.color = Color(1.0, 0.55, 0.15, 0.9)
-	pillar.add_child(flame)
-	var core := Polygon2D.new()
-	core.polygon = PackedVector2Array([Vector2(-7, 24), Vector2(-3, -18), Vector2(0, -40), Vector2(3, -18), Vector2(7, 24)])
-	core.color = Color(1.0, 0.9, 0.4, 0.95)
-	pillar.add_child(core)
+	var tongues := [
+		# [x_offset, half_width, height, curl, color]
+		[-7.0, 10.0, 64.0, -5.0, Color(0.95, 0.36, 0.10, 0.70)],
+		[7.0, 10.0, 70.0, 5.0, Color(0.98, 0.42, 0.12, 0.72)],
+		[0.0, 13.0, 78.0, 2.0, Color(1.0, 0.50, 0.14, 0.78)],
+		[-4.0, 8.0, 56.0, -3.0, Color(1.0, 0.64, 0.18, 0.88)],
+		[5.0, 7.5, 50.0, 4.0, Color(1.0, 0.66, 0.20, 0.88)],
+		[0.0, 5.5, 40.0, 1.0, Color(1.0, 0.84, 0.36, 0.95)],
+		[0.0, 7.0, 22.0, 0.0, Color(1.0, 0.95, 0.62, 0.95)],
+	]
+	for t in tongues:
+		var tongue := Polygon2D.new()
+		tongue.polygon = _flame_tongue_points(t[1], t[2], t[3])
+		tongue.color = t[4]
+		tongue.position = Vector2(t[0], 20.0)
+		pillar.add_child(tongue)
+		# Flicker: quick scale/rotation wobble so the column reads as living fire.
+		var fw := tongue.create_tween().set_loops(2)
+		fw.tween_property(tongue, "scale:y", randf_range(0.88, 1.10), 0.07).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		fw.tween_property(tongue, "scale:x", randf_range(0.90, 1.10), 0.07).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		fw.tween_property(tongue, "rotation", randf_range(-0.06, 0.06), 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	add_child(pillar)
 	var tw := pillar.create_tween()
 	tw.tween_property(pillar, "scale:y", 1.0, 0.16).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.22)
-	tw.tween_property(pillar, "modulate:a", 0.0, 0.30)
+	tw.tween_interval(0.28)
+	# Die out: fade while drifting upward, like fire losing its fuel.
+	tw.tween_property(pillar, "modulate:a", 0.0, 0.32).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(pillar, "position:y", local.y - 10.0, 0.32)
 	tw.tween_callback(pillar.queue_free)
+	# Embers: small sparks rising from the column (root-level, own fade).
+	for i in range(4):
+		var ember := Polygon2D.new()
+		var s := randf_range(1.5, 3.0)
+		ember.polygon = PackedVector2Array([Vector2(0.0, -s), Vector2(s * 0.6, 0.0), Vector2(0.0, s), Vector2(-s * 0.6, 0.0)])
+		ember.color = Color(1.0, 0.72, 0.30, 0.9)
+		ember.position = local + Vector2(randf_range(-10.0, 10.0), randf_range(-34.0, 8.0))
+		add_child(ember)
+		var rise := Vector2(randf_range(-8.0, 8.0), -randf_range(34.0, 56.0))
+		var dur := randf_range(0.40, 0.60)
+		var etw := ember.create_tween()
+		etw.tween_property(ember, "position", ember.position + rise, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		etw.parallel().tween_property(ember, "modulate:a", 0.0, dur)
+		etw.tween_callback(ember.queue_free)
 
 
 func _styner_screen_slash() -> void:
