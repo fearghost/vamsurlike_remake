@@ -2,6 +2,9 @@ extends CanvasLayer
 
 ## Character selection screen — picks one of three fighters before combat starts.
 ## Each card shows a live quarter-view preview (same drawing path as the in-game body).
+## Kit styling (framed cards, bloom, vignette, buttons) is applied in _apply_theme().
+
+const UiTheme := preload("res://scripts/ui/ui_theme.gd")
 
 @onready var preview_female: Node2D = $PreviewFemale
 @onready var preview_male: Node2D = $PreviewMale
@@ -20,6 +23,7 @@ func _ready() -> void:
 	male_button.pressed.connect(func(): _on_select("male_knight"))
 	racid_button.pressed.connect(func(): _on_select("racid"))
 	back_button.pressed.connect(_on_back_pressed)
+	_apply_theme()
 
 
 func _build_preview(node: Node2D, character_id: String) -> void:
@@ -70,3 +74,39 @@ func _on_back_pressed() -> void:
 		push_error("[CharacterSelect] FAILED to load main menu scene")
 		return
 	get_tree().change_scene_to_packed(scene)
+
+
+func _apply_theme() -> void:
+	var bg := $Background as ColorRect
+	bg.color = UiTheme.BG_DEEP
+	# Cool steel bloom + edge vignette behind the knight columns.
+	var glow := UiTheme.make_radial_overlay(UiTheme.STEEL_GLOW, Color(0, 0, 0, 0), Vector2(0.5, 0.45), 0.55)
+	add_child(glow)
+	move_child(glow, 1)
+	var vignette := UiTheme.make_radial_overlay(Color(0, 0, 0, 0), Color(0, 0, 0, 0.5), Vector2(0.5, 0.5), 0.72)
+	add_child(vignette)
+	move_child(vignette, 2)
+	UiTheme.style_title($TitleLabel, UiTheme.GOLD, 46)
+	# Framed cards behind each knight column (preview + name + select button).
+	_add_card(Rect2(60.0, 150.0, 320.0, 455.0), preview_female)
+	_add_card(Rect2(480.0, 150.0, 320.0, 455.0), preview_male)
+	_add_card(Rect2(900.0, 150.0, 320.0, 455.0), preview_racid)
+	for name_label in [$NameFemale, $NameMale, $NameRacid]:
+		var lbl := name_label as Label
+		lbl.add_theme_color_override("font_color", UiTheme.TEXT)
+		lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		lbl.add_theme_constant_override("outline_size", 4)
+	UiTheme.style_button(female_button, 22)
+	UiTheme.style_button(male_button, 22)
+	UiTheme.style_button(racid_button, 22)
+	UiTheme.style_button(back_button, 18)
+
+
+## Inserts a styled card panel into the tree right behind `behind` so it renders
+## underneath the preview/name/button of that column.
+func _add_card(rect: Rect2, behind: Node) -> void:
+	var card := UiTheme.make_card()
+	card.position = rect.position
+	card.size = rect.size
+	add_child(card)
+	move_child(card, behind.get_index())
