@@ -13,11 +13,12 @@ extends Node2D
 # (see PlayerStats.ultimate_radius / ultimate_damage).
 #
 # Sequences (all effects are drawn with code — no external assets):
-#   이올린  블리자드 스톰  : sword raised → sparkles ripple out to the radius → snap back
-#                            inward → burst outward and explode → area damage.
+#   이올린  블리자드 스톰  : sword raised → big twinkling sparkles ripple out to the radius →
+#                            snap back inward → burst outward and explode → area damage.
 #   라시드  설화 난영참    : rises slightly → ~10 giant sword-qi scatter across the radius →
-#                            each impact freezes into an ice chunk → chunks explode →
-#                            area damage → lands.
+#                            each impact grows a cluster of overlapping irregular iceberg
+#                            shards → they pulse, then blast apart at once (flash + frost
+#                            ring) → area damage → lands.
 #   스타이너 아수라파천무  : sword raised → fire pillars erupt sequentially over every enemy
 #                            in range → a screen-splitting slash → area damage.
 
@@ -113,11 +114,17 @@ func _iolin_sparkle_outward() -> void:
 	# Sparkles ripple from the sword out to the ultimate radius, then fade at the rim.
 	for i in range(IOLIN_SPARKLES):
 		var dir := Vector2.RIGHT.rotated(TAU * float(i) / float(IOLIN_SPARKLES) + randf_range(-0.12, 0.12))
-		var s := _make_sparkle(dir * 14.0, Color(0.75, 0.92, 1.0, 0.95), randf_range(3.0, 6.0))
+		var s := _make_sparkle(dir * 14.0, Color(0.75, 0.92, 1.0, 0.95), randf_range(9.0, 16.0))
+		s.rotation = randf_range(0.0, TAU)
 		_sparkles.append(s)
 		var tw := s.create_tween()
 		tw.tween_property(s, "position", dir * radius, 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		tw.parallel().tween_property(s, "modulate:a", 0.25, 0.85)
+		# 반짝임: 날아다니며 스케일이 불규칙하게 맥동한다. 별도 트윈이라
+		# position/alpha 트윈과 프로퍼티가 겹치지 않는다.
+		var ttw := s.create_tween()
+		for k in range(6):
+			ttw.tween_property(s, "scale", Vector2.ONE * randf_range(0.7, 1.4), 0.13).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _iolin_sparkle_converge() -> void:
@@ -142,6 +149,9 @@ func _iolin_sparkle_burst() -> void:
 		var tw := s.create_tween()
 		tw.tween_property(s, "position", dir * (radius + 30.0), 0.34).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
 		tw.parallel().tween_property(s, "modulate:a", 0.0, 0.34)
+		# 섬광처럼 커지며 사라진다 (별도 트윈 — 위 트윈들과 프로퍼티 충돌 없음).
+		var stw := s.create_tween()
+		stw.tween_property(s, "scale", Vector2.ONE * 1.7, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _iolin_explosion() -> void:
@@ -187,14 +197,16 @@ func _play_racid() -> void:
 	for i in range(RACID_QI_COUNT):
 		var target_local := _random_point_in_radius()
 		_after(0.35 + float(i) * 0.11, _racid_launch_sword_qi.bind(target_local))
-	# 마지막 검기 착지 → 얼음 폭발 + 데미지 → 착륙 → 재개.
+	# 마지막 검기 착지 → (조각들이 다 자란 뒤) 얼음 펄스 → 한꺼번에 폭발 + 데미지 → 착륙 → 재개.
+	# 펄스는 마지막 클러스터의 stagger 성장(0.06*2 + 0.15 ≈ 0.27s)이 끝난 뒤에
+	# 시작해야 한다 — 그래야 둘이 `scale` 프로퍼티로 충돌하지 않는다.
 	var last_landing := 0.35 + float(RACID_QI_COUNT - 1) * 0.11 + 0.22
-	_after(last_landing + 0.18, _racid_ice_pulse)
-	_after(last_landing + 0.43, _racid_ice_explode)
-	_after(last_landing + 0.80, func() -> void:
+	_after(last_landing + 0.30, _racid_ice_pulse)
+	_after(last_landing + 0.60, _racid_ice_explode)
+	_after(last_landing + 0.95, func() -> void:
 		var land := create_tween()
 		land.tween_property(_player, "global_position:y", _player.global_position.y + 16.0, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT))
-	_after(last_landing + 1.15, _finish)
+	_after(last_landing + 1.30, _finish)
 
 
 func _racid_launch_sword_qi(target_local: Vector2) -> void:
@@ -227,21 +239,39 @@ func _make_giant_qi() -> Node2D:
 
 
 func _racid_spawn_ice(local_pos: Vector2) -> void:
-	# 검기가 충돌한 영역에서 거대한 얼음 덩어리로 변경.
-	var ice := Node2D.new()
-	ice.position = local_pos
-	ice.set_meta("ult_ice", true)
-	var chunk := Polygon2D.new()
-	chunk.polygon = _jagged_polygon(9, randf_range(26.0, 38.0), 0.62)
-	chunk.color = Color(0.62, 0.85, 1.0, 0.92)
-	ice.add_child(chunk)
-	var inner := Polygon2D.new()
-	inner.polygon = _jagged_polygon(7, randf_range(12.0, 18.0), 0.55)
-	inner.color = Color(0.88, 0.97, 1.0, 0.85)
-	ice.add_child(inner)
-	add_child(ice)
-	var tw := ice.create_tween()
-	tw.tween_property(ice, "scale", Vector2.ONE, 0.14).from(Vector2.ZERO).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# 검기가 충돌한 지점에 불규칙한 빙산 조각들이 서로 겹쳐서 쌓인다.
+	# 조각마다 크기/회전/윤곽이 달라 어색한 대칭이 없고, 뒤쪽 조각일수록
+	# 살짝 늦게 자라 겹겹이 쌓이는 느낌이 든다.
+	var shard_count := randi_range(2, 3)
+	for k in range(shard_count):
+		var ice := Node2D.new()
+		ice.position = local_pos + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(0.0, 15.0)
+		ice.rotation = randf_range(-0.4, 0.4)
+		ice.scale = Vector2.ZERO
+		ice.set_meta("ult_ice", true)
+		var size := randf_range(26.0, 40.0) * (1.0 - float(k) * 0.22)
+		var chunk := Polygon2D.new()
+		chunk.polygon = _iceberg_points(size)
+		# 조각마다 명도를 한 단계씩 높인다 — 겹치는 경계가 명암 차이로 보여야
+		# 여러 장이 쌓인 빙산으로 읽힌다 (같은 색이면 실루엣이 한 덩어리로 뭉개짐).
+		chunk.color = Color(0.42 + 0.16 * float(k), 0.66 + 0.135 * float(k), 0.90 + 0.05 * float(k), 0.95)
+		ice.add_child(chunk)
+		# 광택 면: 광원(좌상단) 쪽으로 치우친 더 밝은 얼음. 조각과 무작위로
+		# 다른 각도라야 동심원 복사본이 아니라 별개의 결정 평면으로 읽힌다.
+		var facet := Polygon2D.new()
+		# 크기를 의도적으로 작게: 오프셋 거리(≤0.135*size) + 광택 최대 반경
+		# (0.36*1.20 = 0.432*size)의 합이 빙산 최소 반경(0.60*size)보다 작아서,
+		# 어떤 무작위 조합에서도 광택 면이 실루엣 밖으로 튀어나가지 않는다.
+		facet.polygon = _iceberg_points(size * 0.36)
+		facet.color = Color(0.88, 0.97, 1.0, 0.85)
+		facet.position = Vector2(-size * 0.09, -size * 0.10)
+		facet.rotation = randf_range(-0.5, 0.5)
+		ice.add_child(facet)
+		add_child(ice)
+		var tw := ice.create_tween()
+		if k > 0:
+			tw.tween_interval(0.06 * float(k))
+		tw.tween_property(ice, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _racid_ice_pulse() -> void:
@@ -254,22 +284,38 @@ func _racid_ice_pulse() -> void:
 
 
 func _racid_ice_explode() -> void:
-	# 얼음 폭발 → 범위 전체 데미지.
+	# 얼음 폭발 → 범위 전체 데미지. 한꺼번에 터지는 느낌: 흰 섬광과
+	# 서리 파동이 동시에 확산되며 모든 빙산 조각이 함께 산산이 깨진다.
 	_damage_area()
+	var flash := Polygon2D.new()
+	flash.polygon = _circle_points(18.0)
+	flash.color = Color(0.90, 0.97, 1.0, 0.85)
+	add_child(flash)
+	var ftw := flash.create_tween()
+	ftw.tween_property(flash, "scale", Vector2.ONE * (radius / 18.0), 0.30).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
+	ftw.parallel().tween_property(flash, "modulate:a", 0.0, 0.30)
+	ftw.tween_callback(flash.queue_free)
+	var ring := _make_ring(Color(0.62, 0.88, 1.0, 0.9), 5.0)
+	ring.scale = Vector2.ONE * 0.08
+	var rtw := ring.create_tween()
+	rtw.tween_property(ring, "scale", Vector2.ONE, 0.40).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	rtw.parallel().tween_property(ring, "modulate:a", 0.0, 0.40)
+	rtw.tween_callback(ring.queue_free)
 	for c in get_children():
 		if c is Node2D and c.has_meta("ult_ice") and is_instance_valid(c):
 			var ice := c as Node2D
 			var pos := ice.position
 			ice.set_meta("ult_ice", false)
-			for sh in range(5):
+			for sh in range(7):
 				var shard := Polygon2D.new()
-				shard.polygon = PackedVector2Array([Vector2(-6, -4), Vector2(7, -2), Vector2(2, 6)])
+				var sc := randf_range(1.0, 2.1)
+				shard.polygon = PackedVector2Array([Vector2(-6 * sc, -4 * sc), Vector2(7 * sc, -2 * sc), Vector2(2 * sc, 6 * sc)])
 				shard.color = Color(0.75, 0.92, 1.0, 0.9)
 				shard.position = pos
 				add_child(shard)
-				var dir := Vector2.RIGHT.rotated(TAU * float(sh) / 5.0 + randf_range(-0.3, 0.3))
+				var dir := Vector2.RIGHT.rotated(TAU * float(sh) / 7.0 + randf_range(-0.3, 0.3))
 				var tw := shard.create_tween()
-				tw.tween_property(shard, "position", pos + dir * randf_range(40.0, 90.0), 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				tw.tween_property(shard, "position", pos + dir * randf_range(50.0, 110.0), 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 				tw.parallel().tween_property(shard, "modulate:a", 0.0, 0.4)
 				tw.parallel().tween_property(shard, "rotation", randf_range(-3.0, 3.0), 0.4)
 				tw.tween_callback(shard.queue_free)
@@ -460,13 +506,31 @@ func _random_point_in_radius() -> Vector2:
 	return Vector2.RIGHT.rotated(a) * r
 
 
-func _make_sparkle(pos: Vector2, color: Color, size: float) -> Polygon2D:
-	var s := Polygon2D.new()
-	s.polygon = PackedVector2Array([Vector2(0, -size), Vector2(size * 0.4, 0), Vector2(0, size), Vector2(-size * 0.4, 0)])
-	s.color = color
+func _make_sparkle(pos: Vector2, color: Color, size: float) -> Node2D:
+	# 4-pointed star sparkle with a white-hot core — reads as a bright glint, not a diamond.
+	var s := Node2D.new()
 	s.position = pos
+	var outer := Polygon2D.new()
+	outer.polygon = _sparkle_star_points(size)
+	outer.color = color
+	s.add_child(outer)
+	var core := Polygon2D.new()
+	core.polygon = _sparkle_star_points(size * 0.45)
+	core.color = Color(1.0, 1.0, 1.0, 0.95)
+	s.add_child(core)
 	add_child(s)
 	return s
+
+
+func _sparkle_star_points(size: float) -> PackedVector2Array:
+	# Classic 4-point sparkle: long tips on the axes, waist pulled in on the diagonals.
+	var w := size * 0.26
+	return PackedVector2Array([
+		Vector2(0.0, -size), Vector2(w, -w),
+		Vector2(size, 0.0), Vector2(w, w),
+		Vector2(0.0, size), Vector2(-w, w),
+		Vector2(-size, 0.0), Vector2(-w, -w),
+	])
 
 
 func _make_ring(color: Color, width: float) -> Polygon2D:
@@ -504,10 +568,14 @@ func _donut_points(outer: float, inner: float, segments: int = 40) -> PackedVect
 	return pts
 
 
-func _jagged_polygon(sides: int, base_radius: float, jitter: float) -> PackedVector2Array:
+func _iceberg_points(size: float) -> PackedVector2Array:
+	# Irregular iceberg silhouette: vertices at jittered angles with widely varying
+	# radii — reads as a broken crystalline mass, not an evenly spaced spiky ball.
+	var n := randi_range(6, 8)
+	var step := TAU / float(n)
 	var pts := PackedVector2Array()
-	for i in range(sides):
-		var a := TAU * float(i) / float(sides)
-		var r := base_radius * randf_range(1.0 - jitter, 1.0 + jitter * 0.6)
+	for i in range(n):
+		var a := step * float(i) + randf_range(-step * 0.28, step * 0.28)
+		var r := size * randf_range(0.60, 1.20)
 		pts.append(Vector2.RIGHT.rotated(a) * r)
 	return pts
