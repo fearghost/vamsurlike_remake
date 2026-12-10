@@ -239,6 +239,9 @@ func _has_collision_shape() -> bool:
 ## on the physics tick, otherwise enemy speed is tied to the render frame rate
 ## and stutters whenever the device's FPS drops under load.
 func _physics_process(delta: float) -> void:
+	if UltimateSkill.active:
+		# 초필살기 이펙트 도중 — 이미 스폰된 적도 정지 (frozen while the ultimate plays).
+		return
 	if not is_alive or player_ref == null:
 		return
 
@@ -375,7 +378,9 @@ func _fire_projectile(direction: Vector2) -> void:
 	if scene == null:
 		return
 
-	SoundManager.play_shoot()
+	var sm := get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.play_shoot()
 
 	# Magician enemies lay a ground field instead of firing ~10% of the time —
 	# fire/ice/lightning dropped at the player's position; standing inside deals DoT damage.
@@ -467,7 +472,9 @@ func take_damage(amount: int) -> void:
 	if not is_alive:
 		return
 
-	SoundManager.play_hit()
+	var sm := get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.play_hit()
 	var defense_value: int = 0
 	if enemy_data != null:
 		defense_value = enemy_data.defense

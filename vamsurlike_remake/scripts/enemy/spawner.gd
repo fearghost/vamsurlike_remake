@@ -31,6 +31,7 @@ var _elapsed: float = 0.0
 var _boss_spawned: bool = false
 var spawn_timer: Timer
 var _next_surge_level: int = 0   # 0 = not initialized yet; set lazily from the current player level
+var _spawn_count: int = 0        # total enemies instantiated by this spawner (normal + surge + boss)
 
 
 func _ready() -> void:
@@ -43,6 +44,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if UltimateSkill.active:
+		return   # 초필살기 이펙트 도중 — 새 스폰 전면 정지 (no spawns while the ultimate plays)
 	_check_encirclement_surge()
 	if is_waving_active and not _boss_spawned:
 		_elapsed += delta
@@ -78,9 +81,24 @@ func current_interval() -> float:
 	return maxf(MIN_INTERVAL, BASE_INTERVAL * pow(RAMP_FACTOR, steps))
 
 
+## Total enemies this spawner has instantiated (normal + surge + boss). Smoke tests use
+## it to prove that no spawns happen while the ultimate effect freezes the battlefield.
+func get_spawn_count() -> int:
+	return _spawn_count
+
+
+## True while an ultimate skill effect is holding all new spawns (see UltimateSkill.active).
+func is_spawning_paused() -> bool:
+	return UltimateSkill.active
+
+
 # Picks the next enemy to spawn. Level gates decide which stronger types are available;
 # at BOSS_LEVEL (or higher) the boss is spawned instead and normal spawning stops.
 func request_next_spawn() -> void:
+	if UltimateSkill.active:
+		return   # 초필살기 이펙트 도중 — 새 스폰 전면 정지 (가드를 여기에 두는 이유:
+		         # _on_spawn_timer_timeout()에서 early-return하면 one_shot 타이머가
+		         # 재시작되지 않아 스폰 사이클이 영구 중단되기 때문)
 	if not is_waving_active or _boss_spawned:
 		return
 	var level := _player_level()
@@ -91,6 +109,9 @@ func request_next_spawn() -> void:
 
 
 func _on_spawn_timer_timeout() -> void:
+	# Note: the ultimate-freeze guard lives in request_next_spawn(), NOT here —
+	# an early return in this callback would skip the reschedule below and kill
+	# the one_shot spawn cycle permanently once the effect ends.
 	request_next_spawn()
 	if is_waving_active and not _boss_spawned:
 		spawn_timer.wait_time = current_interval()
@@ -317,6 +338,7 @@ func _instantiate(enemy_data: EnemyData, position: Vector2) -> Node:
 	# would drop enemies into a dying/wrong parent and make them vanish instantly.
 	var container := get_parent() if get_parent() != null else get_tree().root
 	container.add_child(enemy)
+	_spawn_count += 1
 	return enemy
 
 

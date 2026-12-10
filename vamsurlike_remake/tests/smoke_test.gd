@@ -67,6 +67,7 @@ func _run_tests() -> void:
 	await _test_pooled_projectile_released_from_tree()
 	await _test_player_facing_appearance()
 	await _test_spirit_skill_button()
+	await _test_ultimate_skill()
 	_print_summary()
 
 
@@ -839,3 +840,146 @@ func _list_files(dir_path: String, ext: String) -> Array[String]:
 		file_name = dir.get_next()
 	dir.list_dir_end()
 	return result
+
+
+# --- Phase 12: 초필살기 (ultimate skill) — level-10 unlock, HUD 초필 button, freeze + area damage ---
+
+func _test_ultimate_skill() -> void:
+	print("--- Phase 12: ultimate skill (초필살기) ---")
+	var cs := current_scene
+	if cs == null or cs.get_node_or_null("Player") == null or cs.get_node_or_null("Spawner") == null:
+		failures.append("ultimate: combat scene not loaded — cannot test")
+		return
+
+	var player = cs.get_node("Player")
+	var stats = player.get_node("PlayerStats")
+	var hud = cs.get_node_or_null("PlayerHud")
+
+	# 1) Locked below level 10 — no 초필 button, try_ultimate refuses.
+	if int(stats.level) >= 10:
+		passes.append("ultimate: already level %d (>=10) from earlier phases — locked-state check skipped" % int(stats.level))
+	else:
+		var ult_btn_locked = hud.get("ultimate_button") if hud != null else null
+		if ult_btn_locked != null and ult_btn_locked.is_visible_in_tree():
+			failures.append("ultimate: 초필 button visible below level 10 (locked state must hide it)")
+		else:
+			passes.append("ultimate: 초필 button hidden below level 10")
+		if player.call("try_ultimate"):
+			failures.append("ultimate: try_ultimate succeeded below level 10 — must refuse")
+		else:
+			passes.append("ultimate: try_ultimate refused below level 10")
+
+	# 2) Reach level 10 (one exact-XP gain per call; dismiss the level-up overlay each time).
+	while int(stats.level) < 10:
+		stats.call("gain_xp", 25 * int(stats.level))
+		_dismiss_level_up(cs)
+	if int(stats.level) != 10:
+		failures.append("ultimate: expected level 10 after XP gains, got %d" % int(stats.level))
+		return
+	passes.append("ultimate: reached level 10 (초필살기 unlock threshold)")
+
+	# 3) The 초필 button appears next to 혼 and fires the ultimate for each character.
+	var ult_btn = hud.get("ultimate_button") if hud != null else null
+	if ult_btn == null:
+		failures.append("ultimate: PlayerHud has no ultimate_button member")
+		return
+	await get_tree().process_frame
+	if not ult_btn.is_visible_in_tree():
+		failures.append("ultimate: 초필 button still hidden at level 10")
+	else:
+		passes.append("ultimate: 초필 button visible at level 10 (next to 혼)")
+
+	var spawner = cs.get_node("Spawner")
+	var enemy_scene := load("res://scenes/game/enemy_ai.tscn") as PackedScene
+	if enemy_scene == null:
+		failures.append("ultimate: could not load enemy scene")
+		return
+
+	for cid in ["female_knight", "racid", "male_knight"]:
+		if cid != "female_knight":
+			player.set("_ultimate_cooldown_left", 0.0)   # clear the previous cast's cooldown
+		player.set("character_id", cid)
+		var before := int(spawner.call("get_spawn_count"))
+		# Two enemies inside the blast radius so the area damage has targets.
+		cs.add_child(enemy_scene.instantiate())
+		var e1 = cs.get_children()[-1]
+		e1.global_position = player.global_position + Vector2(90, 0)
+		cs.add_child(enemy_scene.instantiate())
+		var e2 = cs.get_children()[-1]
+		e2.global_position = player.global_position + Vector2(-70, 60)
+		await get_tree().process_frame
+
+		var hp_before_0 := int(e1.get("current_hp")) if is_instance_valid(e1) else -1
+		var hp_before_1 := int(e2.get("current_hp")) if is_instance_valid(e2) else -1
+		if not player.call("try_ultimate"):
+			failures.append("ultimate[%s]: try_ultimate refused at level 10" % cid)
+			continue
+
+		# Battlefield freeze: spawner holds + UltimateSkill.active is set.
+		if not bool(spawner.call("is_spawning_paused")):
+			failures.append("ultimate[%s]: spawner did not pause during ultimate" % cid)
+		else:
+			passes.append("ultimate[%s]: spawner paused during effect" % cid)
+
+		await get_tree().process_frame
+		if int(spawner.call("get_spawn_count")) != before:
+			failures.append("ultimate[%s]: enemies spawned during freeze (count %d -> %d)" % [cid, before, int(spawner.call("get_spawn_count"))])
+		else:
+			passes.append("ultimate[%s]: no spawns during freeze" % cid)
+
+		# Wait for the effect to finish (each sequence is <= ~3s; 9s deadline is generous).
+		# If an enemy-death level-up pops the overlay mid-effect, dismiss it so the
+		# pause doesn't freeze the sequence timers.
+		var frames := 0
+		while UltimateSkill.active and frames < 540:
+			await get_tree().process_frame
+			if get_tree().paused:
+				_dismiss_level_up(cs)
+			frames += 1
+		if UltimateSkill.active:
+			failures.append("ultimate[%s]: effect never finished (still active after 9s)" % cid)
+
+		# Freeze lifted.
+		if bool(spawner.call("is_spawning_paused")):
+			failures.append("ultimate[%s]: spawner still paused after ultimate ended" % cid)
+		else:
+			passes.append("ultimate[%s]: spawner resumed after effect" % cid)
+
+		# Area damage landed on enemies inside the radius (a destroyed enemy counts too).
+		var hp_after_0 := int(e1.get("current_hp")) if is_instance_valid(e1) else -1
+		var hp_after_1 := int(e2.get("current_hp")) if is_instance_valid(e2) else -1
+		var damaged := ((not is_instance_valid(e1)) or (hp_before_0 >= 0 and hp_after_0 < hp_before_0)) \
+			and ((not is_instance_valid(e2)) or (hp_before_1 >= 0 and hp_after_1 < hp_before_1))
+		if damaged:
+			passes.append("ultimate[%s]: area damage applied (%d/%d -> %d/%d)" % [cid, hp_before_0, hp_before_1, hp_after_0, hp_after_1])
+		else:
+			failures.append("ultimate[%s]: enemies in radius took no damage (%d/%d -> %d/%d)" % [cid, hp_before_0, hp_before_1, hp_after_0, hp_after_1])
+
+		# Cooldown is running; a second cast is refused while it ticks.
+		if float(player.call("ultimate_cooldown_left")) <= 0.0:
+			failures.append("ultimate[%s]: no cooldown started after cast" % cid)
+		else:
+			passes.append("ultimate[%s]: cooldown %.1fs running" % [cid, float(player.call("ultimate_cooldown_left"))])
+
+		if is_instance_valid(e1):
+			e1.queue_free()
+		if is_instance_valid(e2):
+			e2.queue_free()
+
+	# 4) Radius/damage scale one tier per 10 levels.
+	var tier_a := int(stats.call("ultimate_tier"))
+	var r_a := float(stats.call("ultimate_radius"))
+	var d_a := int(stats.call("ultimate_damage"))
+	var guard := 0
+	while int(stats.call("ultimate_tier")) == tier_a and guard < 25:
+		stats.call("gain_xp", 25 * int(stats.level))
+		_dismiss_level_up(cs)
+		guard += 1
+	var r_b := float(stats.call("ultimate_radius"))
+	var d_b := int(stats.call("ultimate_damage"))
+	if r_b <= r_a or d_b <= d_a:
+		failures.append("ultimate: radius/damage did not grow at next tier (r %d->%d, d %d->%d)" % [int(r_a), int(r_b), d_a, d_b])
+	else:
+		passes.append("ultimate: tier scaling OK (radius %d->%d, damage %d->%d)" % [int(r_a), int(r_b), d_a, d_b])
+
+	await get_tree().process_frame

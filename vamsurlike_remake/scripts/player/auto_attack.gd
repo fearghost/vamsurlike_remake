@@ -162,7 +162,9 @@ func find_nearest_enemy() -> Node2D:
 func fire_projectile(target_position: Vector2) -> void:
 	if nearest_enemy == null:
 		return
-	SoundManager.play_shoot()
+	var sm := get_node_or_null("/root/SoundManager")
+	if sm != null:
+		sm.play_shoot()
 
 	var parent := get_parent() as Node2D
 	if parent == null or not is_inside_tree():

@@ -11,6 +11,9 @@ extends CanvasLayer
 var level_label: Label = null
 var xp_bar: ProgressBar = null
 var dash_button: CircularButton = null
+# 초필살기 (ultimate) button — same pattern as 혼/dash: its own CircularButton, hidden
+# until the player reaches level 10, then shows a cooldown countdown while recharging.
+var ultimate_button: CircularButton = null
 
 
 func _ready() -> void:
@@ -66,6 +69,23 @@ func _ready() -> void:
 	if not dash_button.pressed.is_connected(_on_dash_button_pressed):
 		dash_button.pressed.connect(_on_dash_button_pressed)
 
+	# 초필살기 button — sits just left of 혼 (dash), same size family, hidden until unlocked.
+	var ult_radius := 40.0
+	ultimate_button = CircularButton.new()
+	ultimate_button.name = "UltimateButton"
+	ultimate_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	ultimate_button.offset_right = -float(2 * int(dash_radius) + 24) - 14.0
+	ultimate_button.offset_left = ultimate_button.offset_right - ult_radius * 2.0
+	ultimate_button.offset_top = -ult_radius * 2.0 - 24.0
+	ultimate_button.offset_bottom = -24.0
+	ultimate_button.radius = ult_radius
+	ultimate_button.fill_color = Color(1.0, 0.72, 0.25, 0.92)   # 오Range — amber, distinct from 혼's blue
+	ultimate_button.set_label("초필")
+	ultimate_button.visible = false   # revealed by _process once level >= 10
+	add_child(ultimate_button)
+	if not ultimate_button.pressed.is_connected(_on_ultimate_button_pressed):
+		ultimate_button.pressed.connect(_on_ultimate_button_pressed)
+
 	# Style both bars — dark translucent track + colored fill so they are actually visible,
 	# and refresh initial values (signals only fire on change).
 	_style_bar(hp_bar, Color(0.90, 0.23, 0.23))   # red HP fill
@@ -89,29 +109,46 @@ func _on_game_state_changed(new_state: int) -> void:
 
 
 func _process(_delta: float) -> void:
-	if dash_button == null or not is_instance_valid(dash_button):
-		return
 	var controller := get_tree().get_first_node_in_group("player") as PlayerController
-	if controller == null or not is_instance_valid(controller):
-		dash_button.visible = false
-		return
-	var level := controller.dash_skill_level()
-	if level < 1:
-		dash_button.visible = false
-		return
-	dash_button.visible = true
-	if controller.dash_ready():
-		dash_button.set_label("혼")
-		dash_button.set_ready(true)
-	else:
-		dash_button.set_label("%.1f초" % controller.dash_cooldown_left())
-		dash_button.set_ready(false)
+	var has_controller := controller != null and is_instance_valid(controller)
+
+	# 혼 (dash) button — appears once the skill is picked; shows cooldown countdown while waiting.
+	if dash_button != null and is_instance_valid(dash_button):
+		if not has_controller or controller.dash_skill_level() < 1:
+			dash_button.visible = false
+		else:
+			dash_button.visible = true
+			if controller.dash_ready():
+				dash_button.set_label("혼")
+				dash_button.set_ready(true)
+			else:
+				dash_button.set_label("%.1f초" % controller.dash_cooldown_left())
+				dash_button.set_ready(false)
+
+	# 초필 (ultimate) button — revealed once unlocked (level 10+); shows cooldown countdown while recharging.
+	if ultimate_button != null and is_instance_valid(ultimate_button):
+		if not has_controller or controller.ultimate_tier() < 1:
+			ultimate_button.visible = false
+		else:
+			ultimate_button.visible = true
+			if controller.ultimate_ready():
+				ultimate_button.set_label("초필")
+				ultimate_button.set_ready(true)
+			else:
+				ultimate_button.set_label("%.1f초" % controller.ultimate_cooldown_left())
+				ultimate_button.set_ready(false)
 
 
 func _on_dash_button_pressed() -> void:
 	var controller := get_tree().get_first_node_in_group("player") as PlayerController
 	if controller != null and is_instance_valid(controller):
 		controller.try_dash()
+
+
+func _on_ultimate_button_pressed() -> void:
+	var controller := get_tree().get_first_node_in_group("player") as PlayerController
+	if controller != null and is_instance_valid(controller):
+		controller.try_ultimate()
 
 
 func _find_player_stats() -> Node:

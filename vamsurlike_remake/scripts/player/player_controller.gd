@@ -38,6 +38,15 @@ var _aura: Node2D = null
 var _dash_ghosts: Array[Node2D] = []   # typed so indexing infers Node2D (no Variant warnings)
 var _ghost_timer := 0.0
 
+# --- 초필살기 (ultimate skill) state ---------------------------------------------
+# Unlocked automatically at level 10 and every 10 levels after; fired from the HUD's
+# 초필 button (same pattern as 혼/dash). While an UltimateSkill effect plays it freezes
+# the battlefield (spawner + enemies + this controller) until the sequence lands its
+# area damage, then the game resumes. Cooldown scales with skill-cooldown reduction.
+var character_id := "female_knight"   # mirrors GameManager.selected_character (set in _ready)
+var _ultimate_cooldown_left := 0.0
+const ULTIMATE_BASE_COOLDOWN := 12.0
+
 
 func _ready() -> void:
 	add_to_group("player")
@@ -49,6 +58,12 @@ func _ready() -> void:
 	# side (see EnemyAI._check_contact_damage), not collision-driven.
 	collision_layer = 1
 	collision_mask = MapConfig.OBSTACLE_MASK
+
+	# Capture the selected character once so the 초필 button + ultimate sequence know
+	# which character's 오의 to fire (GameManager is the source of truth).
+	var gm := get_node_or_null("/root/GameManager")
+	if gm != null and "selected_character" in gm:
+		character_id = str(gm.get("selected_character"))
 
 	# Build the quarter-view body from the selected character (white/black armor,
 	# held sword) if no child Body exists — flat boxes read as top-down.
@@ -103,7 +118,10 @@ func _ready() -> void:
 ## crawls/freezes and then speeds back up — the on-device "controls stop
 ## working, stutters, then moves again" bug.
 func _physics_process(delta: float) -> void:
-	if _dashing:
+	if UltimateSkill.active:
+		# 초필살기 이펙트 도중 — 정지 (frozen while the ultimate effect plays).
+		velocity = Vector2.ZERO
+	elif _dashing:
 		_update_dash(delta)
 	else:
 		velocity = current_direction * move_speed
@@ -129,6 +147,8 @@ func _physics_process(delta: float) -> void:
 			_dash_queued = false
 			try_dash()
 	_update_dash_ghosts(delta)
+	if _ultimate_cooldown_left > 0.0:
+		_ultimate_cooldown_left -= delta
 
 
 func set_input_direction(direction: Vector2) -> void:
@@ -155,6 +175,40 @@ func dash_cooldown_left() -> float:
 func dash_skill_level() -> int:
 	var stats := player_stats as PlayerStats
 	return stats.get_skill_level("dash") if stats != null else 0
+
+
+## --- 초필살기 (ultimate skill) ---------------------------------------------------
+
+## True when the 오의 is unlocked (level 10+) and off cooldown.
+func ultimate_ready() -> bool:
+	var stats := player_stats as PlayerStats
+	if stats == null or not is_inside_tree():
+		return false
+	return stats.ultimate_tier() >= 1 and _ultimate_cooldown_left <= 0.0 and not UltimateSkill.active
+
+
+## Seconds left on the ultimate cooldown (0.0 = ready).
+func ultimate_cooldown_left() -> float:
+	return _ultimate_cooldown_left
+
+
+## Current unlock tier (0 below level 10, grows +1 every 10 levels).
+func ultimate_tier() -> int:
+	var stats := player_stats as PlayerStats
+	return stats.ultimate_tier() if stats != null else 0
+
+
+## Fire the character's 초필살기. Returns false when locked / on cooldown / already playing.
+func try_ultimate() -> bool:
+	if not ultimate_ready():
+		return false
+	var stats := player_stats as PlayerStats
+	var ult := UltimateSkill.new()
+	ult.setup(character_id, global_position, stats.ultimate_radius(), stats.ultimate_damage(), self)
+	add_child(ult)
+	var mult := stats.skill_cooldown_multiplier()
+	_ultimate_cooldown_left = ULTIMATE_BASE_COOLDOWN * mult
+	return true
 
 
 ## Called by the HUD button when the cooldown is ready. Returns true if the dash started.

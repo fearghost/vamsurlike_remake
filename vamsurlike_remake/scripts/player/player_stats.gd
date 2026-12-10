@@ -114,3 +114,36 @@ func skill_cooldown_multiplier() -> float:
 ## Attack-speed skill (공격속도 증가): each level shortens the base attack interval by ~7% (multiplicative, capped naturally by MAX_SKILL_LEVEL).
 func attack_interval_multiplier() -> float:
 	return pow(0.93, get_skill_level("attack_speed"))
+
+
+# --- 초필살기 (ultimate skill) ------------------------------------------------------
+# Unlocked automatically at level 10; radius and damage grow one tier per additional
+# 10 levels. Fired from the HUD's 초필 button (same pattern as 혼/dash) via
+# PlayerController.try_ultimate(); see scripts/player/ultimate_skill.gd for the effects.
+
+const ULTIMATE_UNLOCK_LEVEL := 10
+const ULTIMATE_TIER_STEP := 10
+const ULTIMATE_BASE_RADIUS := 260.0
+const ULTIMATE_BASE_DAMAGE := 50
+const ULTIMATE_RADIUS_PER_TIER := 45.0
+const ULTIMATE_DAMAGE_PER_TIER := 30
+
+## Ultimate unlock tier: 0 below level 10, then +1 for every 10 levels (10→1, 20→2, ...).
+func ultimate_tier() -> int:
+	if level < ULTIMATE_UNLOCK_LEVEL:
+		return 0
+	return 1 + int((level - ULTIMATE_UNLOCK_LEVEL) / ULTIMATE_TIER_STEP)
+
+## Blast radius in pixels for the current tier (grows with every 10 levels past 10).
+func ultimate_radius() -> float:
+	var tier := ultimate_tier()
+	if tier <= 0:
+		return 0.0
+	return ULTIMATE_BASE_RADIUS + ULTIMATE_RADIUS_PER_TIER * float(tier - 1)
+
+## Damage dealt to every enemy inside the radius, once per cast (grows per tier).
+func ultimate_damage() -> int:
+	var tier := ultimate_tier()
+	if tier <= 0:
+		return 0
+	return ULTIMATE_BASE_DAMAGE + ULTIMATE_DAMAGE_PER_TIER * (tier - 1)
