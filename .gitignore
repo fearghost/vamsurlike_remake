@@ -14,3 +14,7 @@ save_data.json
 
 # Local source image (portrait asset lives in vamsurlike_remake/assets/sprites/iolin_portrait.png)
 aaaaa.png
+
+# Local source images (portrait assets live in vamsurlike_remake/assets/sprites/)
+/BlackPrince.png
+/Racid.png

@@ -41,6 +41,26 @@ func _build_preview(node: Node2D, character_id: String) -> void:
 		ill.name = "IolinIllustration"
 		node.add_child(ill)
 		return
+	# Styner / Racid: user-supplied splash-art portraits with the same framed-card
+	# treatment as Iolin's replace the tiny live body preview.
+	if character_id == "male_knight" or character_id == "racid":
+		var portrait_script := load("res://scripts/ui/character_portrait.gd") as Script
+		if portrait_script == null:
+			push_error("[CharacterSelect] failed to load character_portrait.gd — no preview for %s" % character_id)
+			return
+		var portrait_file := ""
+		match character_id:
+			"male_knight":
+				portrait_file = "res://assets/sprites/styner_portrait.png"
+			"racid":
+				portrait_file = "res://assets/sprites/racid_portrait.png"
+		node.scale = Vector2.ONE  # scene scale 4.5 sized the tiny body; portraits draw at final px size
+		var portrait := Node2D.new()
+		portrait.set_script(portrait_script)
+		portrait.name = "CharacterPortrait"
+		portrait.texture_path = portrait_file
+		node.add_child(portrait)
+		return
 	var body_script := load("res://scripts/player/character_body.gd") as Script
 	if body_script == null:
 		push_error("[CharacterSelect] failed to load character_body.gd — no preview for %s" % character_id)
