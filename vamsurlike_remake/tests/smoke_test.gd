@@ -883,7 +883,7 @@ func _test_ultimate_skill() -> void:
 	if ult_btn == null:
 		failures.append("ultimate: PlayerHud has no ultimate_button member")
 		return
-	await get_tree().process_frame
+	await process_frame
 	if not ult_btn.is_visible_in_tree():
 		failures.append("ultimate: 초필 button still hidden at level 10")
 	else:
@@ -907,7 +907,7 @@ func _test_ultimate_skill() -> void:
 		cs.add_child(enemy_scene.instantiate())
 		var e2 = cs.get_children()[-1]
 		e2.global_position = player.global_position + Vector2(-70, 60)
-		await get_tree().process_frame
+		await process_frame
 
 		var hp_before_0 := int(e1.get("current_hp")) if is_instance_valid(e1) else -1
 		var hp_before_1 := int(e2.get("current_hp")) if is_instance_valid(e2) else -1
@@ -921,7 +921,7 @@ func _test_ultimate_skill() -> void:
 		else:
 			passes.append("ultimate[%s]: spawner paused during effect" % cid)
 
-		await get_tree().process_frame
+		await process_frame
 		if int(spawner.call("get_spawn_count")) != before:
 			failures.append("ultimate[%s]: enemies spawned during freeze (count %d -> %d)" % [cid, before, int(spawner.call("get_spawn_count"))])
 		else:
@@ -932,8 +932,8 @@ func _test_ultimate_skill() -> void:
 		# pause doesn't freeze the sequence timers.
 		var frames := 0
 		while UltimateSkill.active and frames < 540:
-			await get_tree().process_frame
-			if get_tree().paused:
+			await process_frame
+			if paused:
 				_dismiss_level_up(cs)
 			frames += 1
 		if UltimateSkill.active:
@@ -982,4 +982,4 @@ func _test_ultimate_skill() -> void:
 	else:
 		passes.append("ultimate: tier scaling OK (radius %d->%d, damage %d->%d)" % [int(r_a), int(r_b), d_a, d_b])
 
-	await get_tree().process_frame
+	await process_frame
