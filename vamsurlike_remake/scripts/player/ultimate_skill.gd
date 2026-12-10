@@ -186,7 +186,7 @@ func _play_racid() -> void:
 	# 범위에 내 약 10개의 거대한 검기를 순차적으로 흩뿌린다.
 	for i in range(RACID_QI_COUNT):
 		var target_local := _random_point_in_radius()
-		_after(0.35 + float(i) * 0.11, func() -> void: _racid_launch_sword_qi(target_local))
+		_after(0.35 + float(i) * 0.11, _racid_launch_sword_qi.bind(target_local))
 	# 마지막 검기 착지 → 얼음 폭발 + 데미지 → 착륙 → 재개.
 	var last_landing := 0.35 + float(RACID_QI_COUNT - 1) * 0.11 + 0.22
 	_after(last_landing + 0.18, _racid_ice_pulse)

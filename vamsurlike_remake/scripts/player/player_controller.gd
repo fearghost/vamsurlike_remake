@@ -69,10 +69,7 @@ func _ready() -> void:
 	# held sword) if no child Body exists — flat boxes read as top-down.
 	var built_body: Variant = null
 	if find_child("Body") == null:
-		var char_id := "female_knight"
-		var gm := get_node_or_null("/root/GameManager")
-		if gm != null and gm.has_method("get_selected_character"):
-			char_id = str(gm.get_selected_character())
+		var char_id := character_id   # captured from GameManager at the top of _ready
 		var body_script := load("res://scripts/player/character_body.gd") as Script
 		if body_script == null:
 			push_error("[PlayerController] failed to load character_body.gd — no Body built")
