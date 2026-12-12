@@ -78,6 +78,14 @@ func _build(data: CharacterData, facing := 1) -> void:
 		# Iolin gets a dedicated SD-blend redraw (bigger head, defined legs/limbs, flowing hair) — same footprint as the generic figure.
 		_build_iolin(data, facing)
 		return
+	if data != null and data.character_id == "male_knight":
+		# Styner gets a dedicated redraw from the BlackPrince splash art (horned helm, red glowing eyes, gold-inlaid dark-teal plate, crimson-lined cape) — same footprint as the generic figure.
+		_build_styner(data, facing)
+		return
+	if data != null and data.character_id == "racid":
+		# Racid gets a dedicated redraw from the Racid splash art (violet swept-back spikes, gold-crested steel armor, crimson cape, blue glowing sword) — same footprint as the generic figure.
+		_build_racid(data, facing)
+		return
 	var hx := facing * 2.5   # head features shift toward the movement direction (slight turn, not full profile)
 	var fx := facing * 2.0   # face/visor details shift slightly less
 	# Ground shadow — light from upper-left, so the shadow falls lower-right and peeks out below the base
@@ -566,3 +574,211 @@ func _build_iolin(data: CharacterData, facing := 1) -> void:
 		Vector2(6.5, 1.75), Vector2(29.8, 0.95), Vector2(29.8, 1.35), Vector2(6.5, 2.45),
 	])
 	_add_poly(arm, blade_lo, data.sword_blade_color.darkened(0.30))
+
+
+## Styner's dedicated redraw (BlackPrince.png reference). Same draw order and
+## footprint as _build_iolin: shadow -> crimson-lined cape -> legs -> gold-inlaid
+## chest -> pauldrons -> horned helm with glowing red eyes -> sword arm.
+## Hardcoded accents (gold inlay, crimson lining, horn black, eye red) are not in
+## CharacterData; plate/cape/steel colors come from the data palette.
+func _build_styner(data: CharacterData, facing: int) -> void:
+	var gold := Color(0.72, 0.56, 0.24)        # gold inlay trim (BlackPrince ornament)
+	var gold_dark := Color(0.42, 0.31, 0.12)   # shaded gold
+	var lining := Color(0.55, 0.10, 0.13)      # crimson cape lining
+	var horn_black := Color(0.13, 0.12, 0.15)  # horns
+	var horn_edge := Color(0.30, 0.29, 0.35)   # horn rim light
+	var plume := Color(0.85, 0.13, 0.13)       # red horn-tip plumes
+	var plume_hi := Color(0.95, 0.40, 0.35)    # plume cores
+	var eye_red := Color(0.92, 0.12, 0.12)     # glowing eye slits
+
+	# Contact shadow — same footprint as the generic figure.
+	_add_poly(self, _ellipse_polygon(12.5, 4.8), Color(0, 0, 0, 0.30), Vector2(4, 9))
+	_add_poly(self, _ellipse_polygon(7.0, 2.4), Color(0, 0, 0, 0.28), Vector2(3, 12))
+
+	# Cape — crimson lining shell first, near-black outer shell on top so the
+	# lining reads as a trim around the dark cloak; then folds and sheen.
+	_add_poly(self, PackedVector2Array([Vector2(-11.6, -9.2), Vector2(11.6, -9.2), Vector2(15.0, 1.5), Vector2(11.9, 13.8), Vector2(4.8, 16.4), Vector2(0.0, 17.2), Vector2(-4.8, 16.4), Vector2(-11.9, 13.8), Vector2(-15.0, 1.5)]), lining)
+	_add_poly(self, PackedVector2Array([Vector2(-10.5, -8.5), Vector2(10.5, -8.5), Vector2(14.0, 1.5), Vector2(11.0, 13.0), Vector2(4.5, 15.5), Vector2(0.0, 16.3), Vector2(-4.5, 15.5), Vector2(-11.0, 13.0), Vector2(-14.0, 1.5)]), data.cape_color)
+	_add_poly(self, PackedVector2Array([Vector2(-8.0, -8.5), Vector2(8.0, -8.5), Vector2(11.0, 1.5), Vector2(8.5, 12.2), Vector2(3.5, 14.2), Vector2(0.0, 14.8), Vector2(-3.5, 14.2), Vector2(-8.5, 12.2), Vector2(-11.0, 1.5)]), data.cape_color.darkened(0.35))
+	_add_poly(self, PackedVector2Array([Vector2(5.0, -8.5), Vector2(10.5, -8.5), Vector2(14.0, 1.5), Vector2(11.0, 13.0), Vector2(4.5, 15.5), Vector2(2.0, 15.9)]), data.cape_color.darkened(0.45))
+	_add_poly(self, PackedVector2Array([Vector2(-9.8, -7.0), Vector2(-8.6, -7.0), Vector2(-10.4, 8.0), Vector2(-11.6, 7.6)]), data.cape_color.lightened(0.16))  # faint left sheen
+	# Fold lines — thin darker strips down the cape face.
+	_add_poly(self, PackedVector2Array([Vector2(-6.5, -6.0), Vector2(-5.8, -6.2), Vector2(-7.2, 10.5), Vector2(-8.0, 10.2)]), data.cape_color.darkened(0.55))
+	_add_poly(self, PackedVector2Array([Vector2(5.8, -6.2), Vector2(6.5, -6.0), Vector2(8.0, 10.2), Vector2(7.2, 10.5)]), data.cape_color.darkened(0.55))
+
+	# Legs — dark steel cuisses, knee cops, near-black boots (same geometry as Iolin's).
+	var leg_steel := Color(0.26, 0.30, 0.38)
+	var knee_steel := Color(0.36, 0.40, 0.50)
+	var boot_dark := Color(0.10, 0.11, 0.14)
+	_add_poly(self, PackedVector2Array([Vector2(-7.4, 3.5), Vector2(-1.4, 3.5), Vector2(-1.6, 12.0), Vector2(-6.6, 12.0)]), leg_steel)
+	_add_poly(self, PackedVector2Array([Vector2(1.4, 3.5), Vector2(7.4, 3.5), Vector2(6.6, 12.0), Vector2(1.6, 12.0)]), leg_steel)
+	_add_poly(self, PackedVector2Array([Vector2(-6.9, 6.0), Vector2(-1.9, 6.0), Vector2(-1.7, 8.2), Vector2(-7.1, 8.2)]), knee_steel)
+	_add_poly(self, PackedVector2Array([Vector2(1.9, 6.0), Vector2(6.9, 6.0), Vector2(7.1, 8.2), Vector2(1.7, 8.2)]), knee_steel)
+	_add_poly(self, PackedVector2Array([Vector2(-7.0, 11.4), Vector2(-1.6, 11.4), Vector2(-1.3, 14.3), Vector2(-7.5, 14.3)]), boot_dark)
+	_add_poly(self, PackedVector2Array([Vector2(1.6, 11.4), Vector2(7.0, 11.4), Vector2(7.5, 14.3), Vector2(1.3, 14.3)]), boot_dark)
+	_add_poly(self, PackedVector2Array([Vector2(-6.6, 4.2), Vector2(-5.6, 4.2), Vector2(-5.9, 11.0), Vector2(-6.9, 11.0)]), leg_steel.lightened(0.16))
+	_add_poly(self, PackedVector2Array([Vector2(5.6, 4.2), Vector2(6.6, 4.2), Vector2(6.9, 11.0), Vector2(5.9, 11.0)]), leg_steel.lightened(0.10))
+	_add_poly(self, PackedVector2Array([Vector2(-1.4, 3.5), Vector2(1.4, 3.5), Vector2(1.4, 12.0), Vector2(-1.4, 12.0)]), Color(0.14, 0.16, 0.21))  # leg gap
+
+	# Chest — dark-teal plate with gold center stripe + V-scroll inlay.
+	_add_poly(self, PackedVector2Array([Vector2(-10.5, -8.5), Vector2(10.5, -8.5), Vector2(9.2, 1.5), Vector2(7.6, 4.8), Vector2(-7.6, 4.8), Vector2(-9.2, 1.5)]), data.armor_color)
+	_add_poly(self, PackedVector2Array([Vector2(-9.6, -7.8), Vector2(-4.0, -7.8), Vector2(-4.6, -2.0), Vector2(-9.0, -2.4)]), data.armor_color.lightened(0.20))  # sheen
+	_add_poly(self, PackedVector2Array([Vector2(4.0, -7.8), Vector2(9.6, -7.8), Vector2(9.0, -2.4), Vector2(4.6, -2.0)]), data.armor_color.darkened(0.25))  # right shade
+	_add_poly(self, PackedVector2Array([Vector2(-7.6, 3.6), Vector2(7.6, 3.6), Vector2(7.2, 4.8), Vector2(-7.2, 4.8)]), data.armor_color.darkened(0.40))  # bottom rim
+	_add_poly(self, PackedVector2Array([Vector2(-0.55, -8.2), Vector2(0.55, -8.2), Vector2(0.75, 3.4), Vector2(-0.75, 3.4)]), gold)  # center stripe
+	_add_poly(self, PackedVector2Array([Vector2(-4.4, -6.9), Vector2(-3.6, -7.5), Vector2(-0.4, -4.2), Vector2(-1.0, -3.5)]), gold)  # V left arm
+	_add_poly(self, PackedVector2Array([Vector2(4.4, -6.9), Vector2(3.6, -7.5), Vector2(0.4, -4.2), Vector2(1.0, -3.5)]), gold)  # V right arm
+	_add_poly(self, PackedVector2Array([Vector2(0.0, -4.6), Vector2(0.9, -3.8), Vector2(0.0, -3.0), Vector2(-0.9, -3.8)]), gold_dark)  # V apex gem
+
+	# Pauldrons — angular dark-steel plates with gold top trim.
+	_add_poly(self, PackedVector2Array([Vector2(-8.8, -9.9), Vector2(-14.6, -8.5), Vector2(-15.0, -4.6), Vector2(-9.6, -5.4)]), data.armor_color.darkened(0.10))
+	_add_poly(self, PackedVector2Array([Vector2(8.8, -9.9), Vector2(14.6, -8.5), Vector2(15.0, -4.6), Vector2(9.6, -5.4)]), data.armor_color.darkened(0.10))
+	_add_poly(self, PackedVector2Array([Vector2(-8.6, -10.1), Vector2(-14.6, -8.7), Vector2(-14.5, -8.0), Vector2(-8.7, -9.3)]), gold_dark)
+	_add_poly(self, PackedVector2Array([Vector2(8.6, -10.1), Vector2(14.6, -8.7), Vector2(14.5, -8.0), Vector2(8.7, -9.3)]), gold_dark)
+	_add_poly(self, PackedVector2Array([Vector2(-9.3, -8.9), Vector2(-13.9, -7.8), Vector2(-13.7, -7.0), Vector2(-9.5, -7.9)]), data.armor_color.lightened(0.22))
+	_add_poly(self, PackedVector2Array([Vector2(9.3, -8.9), Vector2(13.9, -7.8), Vector2(13.7, -7.0), Vector2(9.5, -7.9)]), data.armor_color.lightened(0.14))
+	_add_poly(self, PackedVector2Array([Vector2(-9.6, -5.4), Vector2(-15.0, -4.6), Vector2(-14.6, -3.4), Vector2(-9.8, -4.2)]), data.armor_color.darkened(0.45))
+	_add_poly(self, PackedVector2Array([Vector2(9.6, -5.4), Vector2(15.0, -4.6), Vector2(14.6, -3.4), Vector2(9.8, -4.2)]), data.armor_color.darkened(0.45))
+
+	# Gorget — dark neck plate filling the gap between helm and chest.
+	_add_poly(self, PackedVector2Array([Vector2(-4.0, -10.6), Vector2(4.0, -10.6), Vector2(4.6, -8.0), Vector2(-4.6, -8.0)]), Color(0.10, 0.10, 0.13))
+
+	# Horned helm — angular near-black dome; two horns curving up and inward with
+	# red plume tips; small side barbs; recessed eye band with glowing red eyes.
+	_add_poly(self, PackedVector2Array([Vector2(-4.6, -19.8), Vector2(4.6, -19.8), Vector2(6.4, -15.2), Vector2(5.8, -10.8), Vector2(4.4, -9.6), Vector2(-4.4, -9.6), Vector2(-5.8, -10.8), Vector2(-6.4, -15.2)]), data.helmet_color)
+	_add_poly(self, PackedVector2Array([Vector2(6.2, -17.6), Vector2(6.4, -21.4), Vector2(3.8, -25.2), Vector2(5.1, -21.2), Vector2(4.4, -17.6)]), horn_black)  # right horn
+	_add_poly(self, PackedVector2Array([Vector2(-6.2, -17.6), Vector2(-6.4, -21.4), Vector2(-3.8, -25.2), Vector2(-5.1, -21.2), Vector2(-4.4, -17.6)]), horn_black)  # left horn
+	_add_poly(self, PackedVector2Array([Vector2(6.2, -17.6), Vector2(6.4, -21.4), Vector2(5.7, -21.5), Vector2(5.5, -17.7)]), horn_edge)  # right rim light
+	_add_poly(self, PackedVector2Array([Vector2(-6.2, -17.6), Vector2(-6.4, -21.4), Vector2(-5.7, -21.5), Vector2(-5.5, -17.7)]), horn_edge)  # left rim light
+	_add_poly(self, PackedVector2Array([Vector2(3.8, -24.8), Vector2(4.6, -26.0), Vector2(3.6, -27.2), Vector2(2.9, -25.8)]), plume)  # right plume
+	_add_poly(self, PackedVector2Array([Vector2(-3.8, -24.8), Vector2(-4.6, -26.0), Vector2(-3.6, -27.2), Vector2(-2.9, -25.8)]), plume)  # left plume
+	_add_poly(self, PackedVector2Array([Vector2(3.7, -25.3), Vector2(4.1, -26.0), Vector2(3.6, -26.7), Vector2(3.3, -25.9)]), plume_hi)  # right plume core
+	_add_poly(self, PackedVector2Array([Vector2(-3.7, -25.3), Vector2(-4.1, -26.0), Vector2(-3.6, -26.7), Vector2(-3.3, -25.9)]), plume_hi)  # left plume core
+	_add_poly(self, PackedVector2Array([Vector2(6.2, -15.8), Vector2(8.0, -14.8), Vector2(6.0, -13.8)]), horn_black)  # right side barb
+	_add_poly(self, PackedVector2Array([Vector2(-6.2, -15.8), Vector2(-8.0, -14.8), Vector2(-6.0, -13.8)]), horn_black)  # left side barb
+	_add_poly(self, PackedVector2Array([Vector2(-5.0, -15.6), Vector2(5.0, -15.6), Vector2(4.6, -13.2), Vector2(-4.6, -13.2)]), Color(0.03, 0.03, 0.05))  # recessed eye band
+	_add_poly(self, PackedVector2Array([Vector2(0.5, -15.6), Vector2(4.0, -15.0), Vector2(3.8, -13.3), Vector2(0.3, -13.9)]), Color(0.90, 0.15, 0.15, 0.30))  # right eye glow
+	_add_poly(self, PackedVector2Array([Vector2(-0.5, -15.6), Vector2(-4.0, -15.0), Vector2(-3.8, -13.3), Vector2(-0.3, -13.9)]), Color(0.90, 0.15, 0.15, 0.30))  # left eye glow
+	_add_poly(self, PackedVector2Array([Vector2(0.9, -15.1), Vector2(3.5, -14.7), Vector2(3.3, -13.7), Vector2(0.7, -14.1)]), eye_red)  # right eye slit
+	_add_poly(self, PackedVector2Array([Vector2(-0.9, -15.1), Vector2(-3.5, -14.7), Vector2(-3.3, -13.7), Vector2(-0.7, -14.1)]), eye_red)  # left eye slit
+	_add_poly(self, PackedVector2Array([Vector2(-3.8, -19.0), Vector2(-1.0, -19.4), Vector2(-1.4, -18.2), Vector2(-4.2, -17.8)]), Color(0.40, 0.42, 0.50))  # helm sheen
+
+	# Sword held forward — steel blade, aged-gold guard, red gem drawn last so the
+	# blade base never covers it. Same pose/geometry family as the generic figure.
+	var arm := Node2D.new()
+	arm.name = "SwordArm"
+	arm.position = Vector2(facing * 9, -6)
+	arm.rotation = (-0.62 if facing == 1 else PI + 0.62)
+	add_child(arm)
+	_add_poly(arm, PackedVector2Array([Vector2(4.5, -3.9), Vector2(32.0, -2.1), Vector2(36.6, 0.8), Vector2(32.0, 3.1), Vector2(4.5, 4.9)]), Color(0, 0, 0, 0.28))  # blade drop shadow
+	_add_poly(arm, PackedVector2Array([Vector2(-3.5, -1.6), Vector2(2.5, -1.6), Vector2(2.5, 1.6), Vector2(-3.5, 1.6)]), Color(0.24, 0.18, 0.14))  # grip
+	_add_poly(arm, PackedVector2Array([Vector2(2.5, -4.6), Vector2(6.5, -4.6), Vector2(6.5, 4.6), Vector2(2.5, 4.6)]), data.sword_guard_color)  # gold guard
+	_add_poly(arm, PackedVector2Array([Vector2(2.6, -4.5), Vector2(6.4, -4.5), Vector2(6.4, -3.65), Vector2(2.6, -3.65)]), data.sword_guard_color.lightened(0.35))  # guard highlight
+	_add_poly(arm, PackedVector2Array([Vector2(6.5, -3.0), Vector2(30.0, -1.4), Vector2(34.5, 0.0), Vector2(30.0, 1.4), Vector2(6.5, 3.0)]), data.sword_blade_color)  # steel blade
+	_add_poly(arm, PackedVector2Array([Vector2(7.0, -1.0), Vector2(29.5, -0.6), Vector2(29.5, 0.6), Vector2(7.0, 1.0)]), data.sword_blade_color.lightened(0.30))  # ridge
+	_add_poly(arm, PackedVector2Array([Vector2(6.5, 1.75), Vector2(29.8, 0.95), Vector2(29.8, 1.35), Vector2(6.5, 2.45)]), data.sword_blade_color.darkened(0.30))  # lower shadow
+	_add_poly(arm, PackedVector2Array([Vector2(4.5, -1.7), Vector2(6.0, 0.0), Vector2(4.5, 1.7), Vector2(3.0, 0.0)]), Color(0.45, 0.08, 0.10))  # gem outline
+	_add_poly(arm, PackedVector2Array([Vector2(4.5, -1.2), Vector2(5.5, 0.0), Vector2(4.5, 1.2), Vector2(3.5, 0.0)]), Color(0.88, 0.14, 0.16))  # gem core
+	_add_poly(arm, PackedVector2Array([Vector2(4.2, -0.5), Vector2(4.8, -0.5), Vector2(4.8, 0.2), Vector2(4.2, 0.2)]), Color(1.0, 0.85, 0.85))  # gem catchlight
+	# Blade tip still reaches local x+34.5 — same as the generic figure.
+
+
+## Racid's dedicated redraw (Racid.png reference). Same draw order and footprint
+## as _build_styner: shadow -> crimson cape -> legs + blue tabard -> steel chest
+## with gold wing crest -> pauldrons -> violet swept-back spiky hair -> blue
+## glowing sword. Steel/crimson/royal-blue/blade/gold come from the data palette.
+func _build_racid(data: CharacterData, facing: int) -> void:
+	var gold := Color(0.78, 0.62, 0.28)        # gold trim / wing crest
+	var gold_dark := Color(0.45, 0.34, 0.14)   # shaded gold
+	var skin := data.skin_color
+	var hair := data.hair_color                # violet
+	var hair_dark := hair.darkened(0.25)
+	var hair_light := hair.lightened(0.22)
+	var steel := data.armor_color              # silver steel (data)
+	var cape := data.cape_color                # crimson (data)
+	var blue := data.band_color                # royal-blue tunic (data)
+	var blade := data.sword_blade_color        # blue glow (data)
+
+	# Contact shadow — same footprint as the generic figure.
+	_add_poly(self, _ellipse_polygon(12.5, 4.8), Color(0, 0, 0, 0.30), Vector2(4, 9))
+	_add_poly(self, _ellipse_polygon(7.0, 2.4), Color(0, 0, 0, 0.28), Vector2(3, 12))
+
+	# Cape — crimson behind everything, with an inner shade and fold lines.
+	_add_poly(self, PackedVector2Array([Vector2(-11.0, -9.0), Vector2(11.0, -9.0), Vector2(14.5, 1.5), Vector2(11.5, 13.5), Vector2(4.6, 16.0), Vector2(0.0, 16.8), Vector2(-4.6, 16.0), Vector2(-11.5, 13.5), Vector2(-14.5, 1.5)]), cape)
+	_add_poly(self, PackedVector2Array([Vector2(-8.0, -8.5), Vector2(8.0, -8.5), Vector2(11.0, 1.5), Vector2(8.5, 12.2), Vector2(3.5, 14.2), Vector2(0.0, 14.8), Vector2(-3.5, 14.2), Vector2(-8.5, 12.2), Vector2(-11.0, 1.5)]), cape.darkened(0.30))
+	_add_poly(self, PackedVector2Array([Vector2(5.0, -8.5), Vector2(10.5, -8.5), Vector2(14.0, 1.5), Vector2(11.0, 13.0), Vector2(4.5, 15.5), Vector2(2.0, 15.9)]), cape.darkened(0.45))
+	_add_poly(self, PackedVector2Array([Vector2(-9.8, -7.0), Vector2(-8.6, -7.0), Vector2(-10.4, 8.0), Vector2(-11.6, 7.6)]), cape.lightened(0.14))  # faint left sheen
+	_add_poly(self, PackedVector2Array([Vector2(-6.5, -6.0), Vector2(-5.8, -6.2), Vector2(-7.2, 10.5), Vector2(-8.0, 10.2)]), cape.darkened(0.50))  # fold L
+	_add_poly(self, PackedVector2Array([Vector2(5.8, -6.2), Vector2(6.5, -6.0), Vector2(8.0, 10.2), Vector2(7.2, 10.5)]), cape.darkened(0.50))  # fold R
+
+	# Neck — skin, drawn early so the chest overlaps its base and the chin its top.
+	_add_poly(self, PackedVector2Array([Vector2(-2.0, -10.5), Vector2(2.0, -10.5), Vector2(2.2, -8.0), Vector2(-2.2, -8.0)]), skin.darkened(0.08))
+
+	# Legs — steel cuisses, knee cops, near-black boots (same geometry as Iolin's).
+	var boot_dark := Color(0.12, 0.12, 0.16)
+	_add_poly(self, PackedVector2Array([Vector2(-7.4, 3.5), Vector2(-1.4, 3.5), Vector2(-1.6, 12.0), Vector2(-6.6, 12.0)]), steel)
+	_add_poly(self, PackedVector2Array([Vector2(1.4, 3.5), Vector2(7.4, 3.5), Vector2(6.6, 12.0), Vector2(1.6, 12.0)]), steel)
+	_add_poly(self, PackedVector2Array([Vector2(-6.9, 6.0), Vector2(-1.9, 6.0), Vector2(-1.7, 8.2), Vector2(-7.1, 8.2)]), steel.lightened(0.15))
+	_add_poly(self, PackedVector2Array([Vector2(1.9, 6.0), Vector2(6.9, 6.0), Vector2(7.1, 8.2), Vector2(1.7, 8.2)]), steel.lightened(0.15))
+	_add_poly(self, PackedVector2Array([Vector2(-7.0, 11.4), Vector2(-1.6, 11.4), Vector2(-1.3, 14.3), Vector2(-7.5, 14.3)]), boot_dark)
+	_add_poly(self, PackedVector2Array([Vector2(1.6, 11.4), Vector2(7.0, 11.4), Vector2(7.5, 14.3), Vector2(1.3, 14.3)]), boot_dark)
+	_add_poly(self, PackedVector2Array([Vector2(-1.4, 3.5), Vector2(1.4, 3.5), Vector2(1.4, 12.0), Vector2(-1.4, 12.0)]), steel.darkened(0.40))  # leg gap
+
+	# Royal-blue tabard hanging over the legs, with a darker right half + belt.
+	_add_poly(self, PackedVector2Array([Vector2(-3.4, 3.6), Vector2(3.4, 3.6), Vector2(2.8, 12.5), Vector2(0.0, 13.6), Vector2(-2.8, 12.5)]), blue)
+	_add_poly(self, PackedVector2Array([Vector2(0.0, 3.6), Vector2(3.4, 3.6), Vector2(2.8, 12.5), Vector2(0.0, 13.6)]), blue.darkened(0.25))
+	_add_poly(self, PackedVector2Array([Vector2(-8.2, 3.2), Vector2(8.2, 3.2), Vector2(7.8, 4.9), Vector2(-7.8, 4.9)]), Color(0.20, 0.16, 0.14))  # leather belt
+	_add_poly(self, PackedVector2Array([Vector2(-1.1, 3.3), Vector2(1.1, 3.3), Vector2(1.1, 4.8), Vector2(-1.1, 4.8)]), gold)  # belt buckle
+
+	# Chest — steel plate with a gold collar and a centered gold wing crest.
+	_add_poly(self, PackedVector2Array([Vector2(-10.5, -8.5), Vector2(10.5, -8.5), Vector2(9.2, 1.5), Vector2(7.6, 4.8), Vector2(-7.6, 4.8), Vector2(-9.2, 1.5)]), steel)
+	_add_poly(self, PackedVector2Array([Vector2(-9.6, -7.8), Vector2(-4.0, -7.8), Vector2(-4.6, -2.0), Vector2(-9.0, -2.4)]), steel.lightened(0.18))  # sheen
+	_add_poly(self, PackedVector2Array([Vector2(4.0, -7.8), Vector2(9.6, -7.8), Vector2(9.0, -2.4), Vector2(4.6, -2.0)]), steel.darkened(0.22))  # right shade
+	_add_poly(self, PackedVector2Array([Vector2(-7.6, 3.6), Vector2(7.6, 3.6), Vector2(7.2, 4.8), Vector2(-7.2, 4.8)]), steel.darkened(0.35))  # bottom rim
+	_add_poly(self, PackedVector2Array([Vector2(-6.0, -8.3), Vector2(6.0, -8.3), Vector2(5.6, -7.1), Vector2(-5.6, -7.1)]), gold)  # gold collar
+	_add_poly(self, PackedVector2Array([Vector2(0.0, -5.6), Vector2(1.3, -4.2), Vector2(0.0, -2.8), Vector2(-1.3, -4.2)]), gold)  # crest center
+	_add_poly(self, PackedVector2Array([Vector2(-1.1, -4.6), Vector2(-4.2, -5.6), Vector2(-4.0, -4.2), Vector2(-1.1, -3.7)]), gold)  # crest wing L
+	_add_poly(self, PackedVector2Array([Vector2(1.1, -4.6), Vector2(4.2, -5.6), Vector2(4.0, -4.2), Vector2(1.1, -3.7)]), gold)  # crest wing R
+
+	# Pauldrons — steel plates with gold top trim (same geometry as Styner's).
+	_add_poly(self, PackedVector2Array([Vector2(-8.8, -9.9), Vector2(-14.6, -8.5), Vector2(-15.0, -4.6), Vector2(-9.6, -5.4)]), steel)
+	_add_poly(self, PackedVector2Array([Vector2(8.8, -9.9), Vector2(14.6, -8.5), Vector2(15.0, -4.6), Vector2(9.6, -5.4)]), steel)
+	_add_poly(self, PackedVector2Array([Vector2(-8.6, -10.1), Vector2(-14.6, -8.7), Vector2(-14.5, -8.0), Vector2(-8.7, -9.3)]), gold)
+	_add_poly(self, PackedVector2Array([Vector2(8.6, -10.1), Vector2(14.6, -8.7), Vector2(14.5, -8.0), Vector2(8.7, -9.3)]), gold)
+	_add_poly(self, PackedVector2Array([Vector2(-9.3, -8.9), Vector2(-13.9, -7.8), Vector2(-13.7, -7.0), Vector2(-9.5, -7.9)]), steel.lightened(0.20))
+	_add_poly(self, PackedVector2Array([Vector2(9.3, -8.9), Vector2(13.9, -7.8), Vector2(13.7, -7.0), Vector2(9.5, -7.9)]), steel.lightened(0.12))
+	_add_poly(self, PackedVector2Array([Vector2(-9.6, -5.4), Vector2(-15.0, -4.6), Vector2(-14.6, -3.4), Vector2(-9.8, -4.2)]), steel.darkened(0.40))
+	_add_poly(self, PackedVector2Array([Vector2(9.6, -5.4), Vector2(15.0, -4.6), Vector2(14.6, -3.4), Vector2(9.8, -4.2)]), steel.darkened(0.40))
+
+	# Head — skin face with dark eyes, then violet swept-back spiky hair on top
+	# (dark under-layer spikes, violet main mass, light highlights, side sweeps).
+	_add_poly(self, PackedVector2Array([Vector2(-4.2, -18.5), Vector2(4.2, -18.5), Vector2(4.8, -14.5), Vector2(3.8, -11.0), Vector2(1.5, -9.8), Vector2(-1.5, -9.8), Vector2(-3.8, -11.0), Vector2(-4.8, -14.5)]), skin)
+	_add_poly(self, PackedVector2Array([Vector2(1.0, -18.0), Vector2(4.2, -18.5), Vector2(4.8, -14.5), Vector2(3.8, -11.0), Vector2(1.5, -9.8), Vector2(1.0, -12.0)]), skin.darkened(0.12))  # right cheek shade
+	_add_poly(self, PackedVector2Array([Vector2(1.0, -15.0), Vector2(3.0, -15.0), Vector2(3.0, -13.0), Vector2(1.0, -13.0)]), Color(0.10, 0.08, 0.12))  # right eye
+	_add_poly(self, PackedVector2Array([Vector2(-3.0, -15.0), Vector2(-1.0, -15.0), Vector2(-1.0, -13.0), Vector2(-3.0, -13.0)]), Color(0.10, 0.08, 0.12))  # left eye
+	_add_poly(self, PackedVector2Array([Vector2(-5.8, -14.5), Vector2(-6.2, -18.0), Vector2(-4.2, -22.0), Vector2(-2.0, -19.0), Vector2(0.0, -22.5), Vector2(2.0, -19.0), Vector2(4.2, -22.0), Vector2(6.2, -18.0), Vector2(5.8, -14.5), Vector2(4.5, -15.5), Vector2(2.5, -14.8), Vector2(0.0, -16.0), Vector2(-2.5, -14.8), Vector2(-4.5, -15.5)]), hair_dark)  # spiky under-layer
+	_add_poly(self, PackedVector2Array([Vector2(-5.2, -15.0), Vector2(-5.6, -18.0), Vector2(-3.8, -21.5), Vector2(-1.8, -19.0), Vector2(0.0, -22.0), Vector2(1.8, -19.0), Vector2(3.8, -21.5), Vector2(5.6, -18.0), Vector2(5.2, -15.0), Vector2(4.0, -16.0), Vector2(2.0, -15.2), Vector2(0.0, -16.4), Vector2(-2.0, -15.2), Vector2(-4.0, -16.0)]), hair)  # main violet mass
+	_add_poly(self, PackedVector2Array([Vector2(-3.0, -20.5), Vector2(-2.2, -21.8), Vector2(-1.8, -20.0)]), hair_light)  # highlight L
+	_add_poly(self, PackedVector2Array([Vector2(1.8, -20.0), Vector2(2.2, -21.8), Vector2(3.0, -20.5)]), hair_light)  # highlight R
+	_add_poly(self, PackedVector2Array([Vector2(-0.4, -21.5), Vector2(0.0, -22.8), Vector2(0.4, -21.5)]), hair_light)  # highlight center
+	_add_poly(self, PackedVector2Array([Vector2(5.0, -16.0), Vector2(7.0, -14.5), Vector2(5.2, -13.5)]), hair)  # side sweep R
+	_add_poly(self, PackedVector2Array([Vector2(-5.0, -16.0), Vector2(-7.0, -14.5), Vector2(-5.2, -13.5)]), hair)  # side sweep L
+
+	# Sword — blue glowing blade: soft glow halo first, then grip, gold guard,
+	# blade, ridge, lower shadow, and a blue gem drawn last.
+	var arm := Node2D.new()
+	arm.name = "SwordArm"
+	arm.position = Vector2(facing * 9, -6)
+	arm.rotation = (-0.62 if facing == 1 else PI + 0.62)
+	add_child(arm)
+	_add_poly(arm, PackedVector2Array([Vector2(5.0, -4.6), Vector2(31.0, -2.6), Vector2(36.5, 0.0), Vector2(31.0, 2.6), Vector2(5.0, 4.6)]), Color(blade.r, blade.g, blade.b, 0.20))  # glow halo
+	_add_poly(arm, PackedVector2Array([Vector2(-3.5, -1.6), Vector2(2.5, -1.6), Vector2(2.5, 1.6), Vector2(-3.5, 1.6)]), Color(0.20, 0.16, 0.22))  # grip
+	_add_poly(arm, PackedVector2Array([Vector2(2.5, -4.6), Vector2(6.5, -4.6), Vector2(6.5, 4.6), Vector2(2.5, 4.6)]), data.sword_guard_color)  # gold guard
+	_add_poly(arm, PackedVector2Array([Vector2(2.6, -4.5), Vector2(6.4, -4.5), Vector2(6.4, -3.65), Vector2(2.6, -3.65)]), data.sword_guard_color.lightened(0.30))  # guard highlight
+	_add_poly(arm, PackedVector2Array([Vector2(6.5, -3.0), Vector2(30.0, -1.4), Vector2(34.5, 0.0), Vector2(30.0, 1.4), Vector2(6.5, 3.0)]), blade)  # blue blade
+	_add_poly(arm, PackedVector2Array([Vector2(7.0, -1.0), Vector2(29.5, -0.6), Vector2(29.5, 0.6), Vector2(7.0, 1.0)]), blade.lightened(0.35))  # ridge
+	_add_poly(arm, PackedVector2Array([Vector2(6.5, 1.75), Vector2(29.8, 0.95), Vector2(29.8, 1.35), Vector2(6.5, 2.45)]), blade.darkened(0.30))  # lower shadow
+	_add_poly(arm, PackedVector2Array([Vector2(4.5, -1.7), Vector2(6.0, 0.0), Vector2(4.5, 1.7), Vector2(3.0, 0.0)]), Color(0.10, 0.20, 0.45))  # gem outline
+	_add_poly(arm, PackedVector2Array([Vector2(4.5, -1.2), Vector2(5.5, 0.0), Vector2(4.5, 1.2), Vector2(3.5, 0.0)]), blade)  # gem core
+	_add_poly(arm, PackedVector2Array([Vector2(4.2, -0.5), Vector2(4.8, -0.5), Vector2(4.8, 0.2), Vector2(4.2, 0.2)]), Color(0.85, 0.95, 1.0))  # gem catchlight
+	# Blade tip still reaches local x+34.5 — same as the generic figure.
