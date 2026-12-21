@@ -68,6 +68,7 @@ func _run_tests() -> void:
 	await _test_player_facing_appearance()
 	await _test_spirit_skill_button()
 	await _test_ultimate_skill()
+	await _test_dot_spritesheet_render()
 	_print_summary()
 
 
@@ -804,6 +805,66 @@ func _test_spirit_skill_button() -> void:
 		failures.append("spirit button: first tap did NOT start a dash (try_dash broken?)")
 	else:
 		failures.append("spirit button: rapid tap during active dash was swallowed — no queue flag set")
+
+
+# --- Phase 13: dot spritesheet rendering (Styner=black_prince / Racid) ---
+#
+# The combat player is female_knight (procedural figure), and the character-select
+# previews for Styner/Racid early-return to splash-art portraits, so no other phase
+# ever exercises CharacterBody._build_spritesheet(). This phase builds a preview body
+# per dot-asset character with the same Node2D+set_script+setup pattern used by
+# player_controller/character_select, and asserts the AnimatedSprite2D actually gets
+# created (dot spritesheet loaded) instead of silently falling back to the procedural
+# Polygon2D figure.
+
+func _test_dot_spritesheet_render() -> void:
+	print("--- Phase 13: dot spritesheet render (Styner/Racid) ---")
+	var body_script := load("res://scripts/player/character_body.gd") as Script
+	if body_script == null:
+		failures.append("dot: character_body.gd failed to load")
+		return
+	var host := Node.new()
+	host.name = "DotSpriteProbe"
+	root.add_child(host)
+	for cid in ["male_knight", "racid"]:
+		var data = load("res://data/characters/%s.tres" % cid) as CharacterData
+		if data == null:
+			failures.append("dot[%s]: character .tres failed to load" % cid)
+			continue
+		if data.spritesheet_path == "" or data.anim_json_path == "":
+			failures.append("dot[%s]: spritesheet/anim paths not configured in .tres" % cid)
+			continue
+		var body: Variant = Node2D.new()   # explicit Variant — dynamic dispatch (matches player_controller)
+		body.set_script(body_script)
+		body.setup(data)
+		host.add_child(body)
+		# _ready -> _build -> _build_spritesheet runs as the body enters the tree;
+		# give it a few frames in case readiness is deferred.
+		var anim_sprite: Variant = null
+		for _i in range(3):
+			await process_frame
+			anim_sprite = body.get("_anim_sprite")
+			if anim_sprite != null:
+				break
+		if anim_sprite == null or not is_instance_valid(anim_sprite) or not (anim_sprite is AnimatedSprite2D):
+			failures.append("dot[%s]: spritesheet did NOT load (sheet=%s anim=%s) — fell back to procedural figure" % [cid, data.spritesheet_path, data.anim_json_path])
+			printerr("[FAIL] dot[%s]: no AnimatedSprite2D built" % cid)
+			continue
+		var aspr: AnimatedSprite2D = anim_sprite as AnimatedSprite2D
+		var missing: Array[String] = ["idle", "walk", "attack", "hurt"]
+		var absent: Array[String] = []
+		if aspr.sprite_frames != null:
+			for a in missing:
+				if not aspr.sprite_frames.has_animation(a):
+					absent.append(a)
+		if absent.size() > 0:
+			failures.append("dot[%s]: sprite_frames missing animations %s" % [cid, str(absent)])
+			printerr("[FAIL] dot[%s]: missing animations %s" % [cid, str(absent)])
+		else:
+			passes.append("dot[%s]: dot spritesheet rendered (4 anims, texture_filter=%d)" % [cid, int(aspr.texture_filter)])
+			print("[PASS] dot[%s]: AnimatedSprite2D built (4 anims, filter=%d)" % [cid, int(aspr.texture_filter)])
+	await process_frame
+	host.queue_free()
 
 
 func _print_summary() -> void:
