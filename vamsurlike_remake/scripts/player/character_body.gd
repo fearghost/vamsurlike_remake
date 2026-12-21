@@ -10,6 +10,13 @@ extends Node2D
 
 var _facing := 1   # sticky movement direction the figure was built for (-1 left / +1 right)
 
+# --- Spritesheet rendering (data.spritesheet_path + anim_json_path) ---
+var _anim_sprite: AnimatedSprite2D = null
+var _base_anim: String = "idle"   # "idle" or "walk"
+var _oneshot_playing: bool = false
+const SPRITE_SCALE := Vector2(1.25, 1.25)
+const SPRITE_FOOT_Y := 14.0
+
 
 func setup(data: CharacterData, facing := 1) -> void:
 	character = data
@@ -18,10 +25,15 @@ func setup(data: CharacterData, facing := 1) -> void:
 
 ## Rebuilds the figure with a new directional appearance — used when the player's
 ## horizontal movement direction flips (left-moving vs right-moving look).
+## Spritesheet figures just flip the sprite horizontally; procedural figures are
+## rebuilt from scratch (their SwordArm group is positioned per-facing).
 func rebuild(facing := 1) -> void:
 	if character == null:
 		return
 	_facing = facing if facing != 0 else 1
+	if _anim_sprite != null and is_instance_valid(_anim_sprite):
+		_anim_sprite.flip_h = (_facing < 0)
+		return
 	for child in get_children():
 		remove_child(child)
 		child.free()
@@ -73,7 +85,134 @@ func _add_poly(parent: Node2D, polygon: PackedVector2Array, color: Color, pos: V
 	return p
 
 
+func _build_spritesheet(data: CharacterData, facing: int) -> bool:
+	# Dot-art characters (BlackPrince / Racid) render with an AnimatedSprite2D driven by a
+	# spritesheet texture + animation-metadata json (frame size, pivot, per-animation
+	# row/fps/loop/frames). Returns false when an asset is missing so _build() falls back
+	# to the procedural figures below instead of crashing.
+	var sheet_tex: Texture2D = null
+	if ResourceLoader.exists(data.spritesheet_path):
+		sheet_tex = load(data.spritesheet_path) as Texture2D
+	if sheet_tex == null:
+		push_warning("[CharacterBody] spritesheet load failed: %s" % data.spritesheet_path)
+		return false
+	var meta := _load_anim_meta(data.anim_json_path)
+	if meta.is_empty():
+		push_warning("[CharacterBody] anim json load failed: %s" % data.anim_json_path)
+		return false
+	var fw := int(meta.get("frame_width", 40))
+	var fh := int(meta.get("frame_height", 40))
+	var anims: Dictionary = meta.get("animations", {})
+	if fw <= 0 or fh <= 0 or anims.is_empty():
+		return false
+	var pivot: Dictionary = meta.get("pivot", {})
+	var px := float(pivot.get("x", fw * 0.5))
+	var py := float(pivot.get("y", float(fh) - 2.0))
+	# Ground contact shadow — same footprint as the procedural figures (feet at SPRITE_FOOT_Y).
+	_add_poly(self, _ellipse_polygon(12.5, 4.8), Color(0, 0, 0, 0.30), Vector2(0, SPRITE_FOOT_Y))
+	_add_poly(self, _ellipse_polygon(7.0, 2.4), Color(0, 0, 0, 0.28), Vector2(0, SPRITE_FOOT_Y + 0.5))
+	var sf := SpriteFrames.new()
+	for anim_name in anims:
+		var spec: Dictionary = anims[anim_name]
+		var row := int(spec.get("row", 0))
+		var fps := float(spec.get("fps", 6.0))
+		var loop := bool(spec.get("loop", true))
+		var cols: Array = _normalize_frames(spec.get("frames", 1))
+		sf.add_animation(anim_name)
+		sf.set_animation_speed(anim_name, fps)
+		sf.set_animation_loop(anim_name, loop)
+		for col in cols:
+			var atlas := AtlasTexture.new()
+			atlas.atlas = sheet_tex
+			atlas.region = Rect2(int(col) * fw, row * fh, fw, fh)
+			sf.add_frame(anim_name, atlas)
+	_anim_sprite = AnimatedSprite2D.new()
+	_anim_sprite.name = "DotSprite"
+	_anim_sprite.sprite_frames = sf
+	_anim_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_anim_sprite.centered = true
+	_anim_sprite.scale = SPRITE_SCALE
+	# Position so the sprite pivot lands at (0, SPRITE_FOOT_Y): with centered=true the frame
+	# center sits at the node position, so offset by (pivot - frame_center) * scale.
+	_anim_sprite.position = Vector2(-(px - fw * 0.5) * SPRITE_SCALE.x, SPRITE_FOOT_Y - (py - fh * 0.5) * SPRITE_SCALE.y)
+	_anim_sprite.flip_h = (facing < 0)
+	add_child(_anim_sprite)
+	_anim_sprite.animation_finished.connect(_on_animation_finished)
+	var start_anim := "idle"
+	if not sf.has_animation("idle"):
+		start_anim = str(anims.keys()[0])
+	_base_anim = start_anim
+	_oneshot_playing = false
+	if sf.has_animation(start_anim):
+		_anim_sprite.play(start_anim)
+	return true
+
+
+func play_animation(anim_name: String, oneshot := false) -> void:
+	if _anim_sprite == null or not is_instance_valid(_anim_sprite):
+		return
+	var sf := _anim_sprite.sprite_frames
+	if sf == null or not sf.has_animation(anim_name):
+		return
+	if oneshot:
+		_oneshot_playing = true
+		_anim_sprite.play(anim_name)
+		return
+	_base_anim = anim_name
+	if _oneshot_playing:
+		return
+	if String(_anim_sprite.animation) != anim_name or not _anim_sprite.is_playing():
+		_anim_sprite.play(anim_name)
+
+
+func _on_animation_finished() -> void:
+	_oneshot_playing = false
+	if _anim_sprite == null or not is_instance_valid(_anim_sprite):
+		return
+	var sf := _anim_sprite.sprite_frames
+	if sf == null:
+		return
+	var target := _base_anim
+	if not sf.has_animation(target):
+		target = "idle" if sf.has_animation("idle") else ""
+	if target != "" and String(_anim_sprite.animation) != target:
+		_anim_sprite.play(target)
+
+
+func _load_anim_meta(path: String) -> Dictionary:
+	if path == "" or not FileAccess.file_exists(path):
+		return {}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return {}
+	var text := file.get_as_text()
+	file.close()
+	var parsed := JSON.parse_string(text)
+	if parsed is Dictionary:
+		return parsed
+	return {}
+
+
+func _normalize_frames(frames_val) -> Array:
+	# The anim json encodes "frames" either as an explicit column-index array (black_prince)
+	# or as a plain frame count (racid). Normalize both to a list of column indices.
+	var result: Array = []
+	if frames_val is Array:
+		for f in frames_val:
+			result.append(int(f))
+	elif frames_val is int or frames_val is float:
+		for i in range(maxi(int(frames_val), 1)):
+			result.append(i)
+	if result.is_empty():
+		result.append(0)
+	return result
+
+
 func _build(data: CharacterData, facing := 1) -> void:
+	# Data-driven spritesheet path first — falls back to the procedural figures below
+	# when spritesheet_path is empty or the texture fails to load.
+	if data != null and data.spritesheet_path != "" and _build_spritesheet(data, facing):
+		return
 	if data != null and data.character_id == "female_knight":
 		# Iolin gets a dedicated SD-blend redraw (bigger head, defined legs/limbs, flowing hair) — same footprint as the generic figure.
 		_build_iolin(data, facing)

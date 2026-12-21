@@ -137,6 +137,8 @@ func _physics_process(delta: float) -> void:
 			if absf(nx) > 0.35 and int(sign(nx)) != body_facing:
 				body_facing = int(sign(nx))
 				body_ref.rebuild(body_facing)
+		if body_ref != null and is_instance_valid(body_ref) and body_ref.has_method("play_animation"):
+			body_ref.play_animation("walk" if velocity.length() > 1.0 else "idle")
 	if _dash_cooldown_left > 0.0:
 		_dash_cooldown_left -= delta
 		if _dash_cooldown_left <= 0.0 and _dash_queued:

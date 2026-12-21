@@ -1,0 +1,77 @@
+{
+  "name": "black_prince",
+  "source_artifact": "/home/fearorc/util/Blender/BlackPrince.png",
+  "frame_width": 40,
+  "frame_height": 40,
+  "columns": 6,
+  "rows": 4,
+  "sheet": "black_prince_spritesheet.png",
+  "sheet_size": [
+    240,
+    160
+  ],
+  "transparent": true,
+  "outline_color": "#0b0a0f",
+  "pivot": {
+    "x": 20,
+    "y": 38,
+    "normalized": [
+      0.5,
+      0.95
+    ]
+  },
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "walk": {
+      "row": 1,
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "attack": {
+      "row": 2,
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "hurt": {
+      "row": 3,
+      "frames": [
+        0,
+        1
+      ],
+      "fps": 8,
+      "loop": false
+    }
+  },
+  "portrait": {
+    "file": "black_prince_portrait.png",
+    "size": [
+      32,
+      32
+    ],
+    "upscaled": "black_prince_portrait_x4.png"
+  }
+}

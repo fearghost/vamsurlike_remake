@@ -22,3 +22,8 @@ extends Resource
 # Sword held at the figure's right edge
 @export var sword_blade_color: Color = Color(0.95, 0.97, 1.00)   # white blade
 @export var sword_guard_color: Color = Color(0.78, 0.80, 0.88)   # silver guard
+
+# Optional pixel-art spritesheet & animation metadata (e.g. black_prince, racid)
+@export var spritesheet_path: String = ""
+@export var anim_json_path: String = ""
+@export var portrait_path: String = ""

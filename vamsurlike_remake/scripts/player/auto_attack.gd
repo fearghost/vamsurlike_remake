@@ -298,6 +298,9 @@ func _on_attack_timer_timeout() -> void:
 		return
 	if nearest_enemy != null:
 		fire_projectile(nearest_enemy.global_position)
+		var p := _player()
+		if p != null and "body_ref" in p and p.body_ref != null and is_instance_valid(p.body_ref) and p.body_ref.has_method("play_animation"):
+			p.body_ref.play_animation("attack", true)
 	# ALWAYS restart with the CURRENT effective interval (the attack-speed skill
 	# shortens it over time, so recompute every cycle rather than caching once).
 	timer.wait_time = _effective_interval()

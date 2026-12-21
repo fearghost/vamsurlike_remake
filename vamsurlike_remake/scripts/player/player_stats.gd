@@ -39,6 +39,10 @@ func take_damage(amount: int) -> void:
 		return
 
 	var actual_damage: int = max(1, amount - defense)
+	if actual_damage > 0:
+		var parent := get_parent()
+		if parent != null and "body_ref" in parent and parent.body_ref != null and is_instance_valid(parent.body_ref) and parent.body_ref.has_method("play_animation"):
+			parent.body_ref.play_animation("hurt", true)
 	current_hp = maxi(0, current_hp - actual_damage)
 	hp_changed.emit(current_hp, max_hp)
 

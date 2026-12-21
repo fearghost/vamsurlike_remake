@@ -1,0 +1,45 @@
+{
+  "name": "racid",
+  "description": "Young knight with spiky purple hair, silver/gold armor, crimson cape and a glowing blue greatsword.",
+  "image": "racid_spritesheet.png",
+  "frame_width": 40,
+  "frame_height": 40,
+  "columns": 6,
+  "rows": 4,
+  "scale": 1,
+  "pivot": {
+    "x": 20,
+    "y": 38,
+    "normalized": [
+      0.5,
+      0.95
+    ]
+  },
+  "frames_dir": "frames",
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "walk": {
+      "row": 1,
+      "frames": 6,
+      "fps": 10,
+      "loop": true
+    },
+    "attack": {
+      "row": 2,
+      "frames": 4,
+      "fps": 8,
+      "loop": false
+    },
+    "hurt": {
+      "row": 3,
+      "frames": 2,
+      "fps": 6,
+      "loop": false
+    }
+  }
+}
