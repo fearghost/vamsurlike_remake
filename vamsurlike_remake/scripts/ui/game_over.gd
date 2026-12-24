@@ -28,13 +28,17 @@ func _on_menu_pressed() -> void:
 func _apply_theme() -> void:
 	var bg := $Background as ColorRect
 	bg.color = UiTheme.BG_DEEP
+	# Night-cathedral backdrop, heavily dimmed under the crimson bloom.
+	var backdrop := UiTheme.make_backdrop(UiTheme.BG_MAIN_MENU, 0.62)
+	add_child(backdrop)
+	move_child(backdrop, 1)
 	# Crimson bloom behind the title + heavy vignette for a somber finish.
 	var glow := UiTheme.make_radial_overlay(UiTheme.CRIMSON_GLOW, Color(0, 0, 0, 0), Vector2(0.5, 0.30), 0.45)
 	add_child(glow)
-	move_child(glow, 1)
+	move_child(glow, 2)
 	var vignette := UiTheme.make_radial_overlay(Color(0, 0, 0, 0), Color(0, 0, 0, 0.6), Vector2(0.5, 0.5), 0.70)
 	add_child(vignette)
-	move_child(vignette, 2)
+	move_child(vignette, 3)
 	UiTheme.style_title($TitleLabel, UiTheme.CRIMSON, 64)
-	UiTheme.style_button(retry_button)
-	UiTheme.style_button(menu_button)
+	UiTheme.style_button_ornate(retry_button, UiTheme.BUTTON_FRAME)
+	UiTheme.style_button_ornate(menu_button, UiTheme.BUTTON_FRAME)

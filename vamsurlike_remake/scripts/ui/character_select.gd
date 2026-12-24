@@ -99,15 +99,19 @@ func _on_back_pressed() -> void:
 func _apply_theme() -> void:
 	var bg := $Background as ColorRect
 	bg.color = UiTheme.BG_DEEP
+	# Same night-cathedral backdrop, dimmed so the knight columns stay readable.
+	var backdrop := UiTheme.make_backdrop(UiTheme.BG_MAIN_MENU, 0.5)
+	add_child(backdrop)
+	move_child(backdrop, 1)
 	# Cool steel bloom + edge vignette behind the knight columns.
 	var glow := UiTheme.make_radial_overlay(UiTheme.STEEL_GLOW, Color(0, 0, 0, 0), Vector2(0.5, 0.45), 0.55)
 	add_child(glow)
-	move_child(glow, 1)
+	move_child(glow, 2)
 	var vignette := UiTheme.make_radial_overlay(Color(0, 0, 0, 0), Color(0, 0, 0, 0.5), Vector2(0.5, 0.5), 0.72)
 	add_child(vignette)
-	move_child(vignette, 2)
+	move_child(vignette, 3)
 	UiTheme.style_title($TitleLabel, UiTheme.GOLD, 46)
-	# Framed cards behind each knight column (preview + name + select button).
+	# Ornate framed cards behind each knight column (preview + name + select button).
 	_add_card(Rect2(60.0, 150.0, 320.0, 455.0), preview_female)
 	_add_card(Rect2(480.0, 150.0, 320.0, 455.0), preview_male)
 	_add_card(Rect2(900.0, 150.0, 320.0, 455.0), preview_racid)
@@ -116,17 +120,15 @@ func _apply_theme() -> void:
 		lbl.add_theme_color_override("font_color", UiTheme.TEXT)
 		lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 		lbl.add_theme_constant_override("outline_size", 4)
-	UiTheme.style_button(female_button, 22)
-	UiTheme.style_button(male_button, 22)
-	UiTheme.style_button(racid_button, 22)
-	UiTheme.style_button(back_button, 18)
+	UiTheme.style_button_ornate(female_button, UiTheme.BUTTON_FRAME, 22)
+	UiTheme.style_button_ornate(male_button, UiTheme.BUTTON_FRAME, 22)
+	UiTheme.style_button_ornate(racid_button, UiTheme.BUTTON_FRAME, 22)
+	UiTheme.style_button_ornate(back_button, UiTheme.BUTTON_FRAME, 18)
 
 
-## Inserts a styled card panel into the tree right behind `behind` so it renders
-## underneath the preview/name/button of that column.
+## Inserts the ornate card frame into the tree right behind `behind` so it
+## renders underneath the preview/name/button of that column.
 func _add_card(rect: Rect2, behind: Node) -> void:
-	var card := UiTheme.make_card()
-	card.position = rect.position
-	card.size = rect.size
+	var card := UiTheme.make_card_art(rect)
 	add_child(card)
 	move_child(card, behind.get_index())

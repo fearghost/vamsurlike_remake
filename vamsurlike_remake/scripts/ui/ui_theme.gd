@@ -109,3 +109,88 @@ static func make_card() -> Panel:
 	card.add_theme_stylebox_override("panel", sb)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return card
+
+
+# --- Backdrop art & ornate frames (menu overhaul) ------------------------------
+
+const BG_MAIN_MENU := "res://assets/ui/menu_bg.png"
+const TITLE_LOGO := "res://assets/ui/title_logo.png"
+const EMBLEM_SWORD := "res://assets/ui/emblem_sword.png"
+const BUTTON_FRAME := "res://assets/ui/button_frame.png"
+const CARD_FRAME := "res://assets/ui/card_frame.png"
+
+
+## Full-rect backdrop TextureRect stretching a PNG artwork over the screen.
+## darken < 1.0 scales the art down (secondary screens) so foreground UI stays
+## readable. Mouse clicks pass through; insert right after the Background node.
+static func make_backdrop(tex_path: String, darken := 1.0) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.texture = load(tex_path) as Texture2D
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if darken < 1.0:
+		tr.modulate = Color(darken, darken, darken)
+	return tr
+
+
+## Centered decorative-art TextureRect (title logo / emblem): sized to
+## target_width keeping aspect, positioned so `center` is the node's center.
+static func make_centered_art(tex_path: String, center: Vector2, target_width: float) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.texture = load(tex_path) as Texture2D
+	var tex_size := tr.texture.get_size()
+	var art_size := Vector2(target_width, target_width * tex_size.y / tex_size.x)
+	tr.size = art_size
+	tr.position = center - art_size * 0.5
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
+
+
+## Ornate button: 9-slice StyleBoxTexture from a frame PNG. Per-state looks are
+## tinted via modulate_color (no per-state textures). The frame art keeps every
+## decoration inside the border bands, so stretching never distorts them.
+static func style_button_ornate(btn: Button, frame_path: String, font_size: int = 20, margin := 8.0) -> void:
+	var tex := load(frame_path) as Texture2D
+	btn.add_theme_stylebox_override("normal", _ornate_box(tex, margin, Color(1, 1, 1)))
+	btn.add_theme_stylebox_override("hover", _ornate_box(tex, margin, Color(1.30, 1.24, 1.08)))
+	btn.add_theme_stylebox_override("pressed", _ornate_box(tex, margin, Color(0.72, 0.72, 0.80)))
+	btn.add_theme_stylebox_override("disabled", _ornate_box(tex, margin, Color(0.45, 0.45, 0.52, 0.85)))
+	var focus_box := _button_box(Color(0, 0, 0, 0), GOLD)
+	focus_box.set_border_width_all(2)
+	btn.add_theme_stylebox_override("focus", focus_box)
+	btn.add_theme_color_override("font_color", TEXT)
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.80))
+	btn.add_theme_color_override("font_pressed_color", Color(0.85, 0.80, 0.68))
+	btn.add_theme_color_override("font_focus_color", TEXT)
+	btn.add_theme_color_override("font_disabled_color", Color(0.45, 0.45, 0.45, 0.7))
+	btn.add_theme_font_size_override("font_size", font_size)
+
+
+static func _ornate_box(tex: Texture2D, margin: float, mod: Color) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	sb.set_texture_margin_all(margin)
+	sb.modulate_color = mod
+	sb.content_margin_left = 18.0
+	sb.content_margin_right = 18.0
+	sb.content_margin_top = 8.0
+	sb.content_margin_bottom = 8.0
+	return sb
+
+
+## Character-select column card: the frame art is generated at the exact card
+## size (320x455) and used 1:1 (no 9-slice), so flourishes/studs stay crisp.
+## Same contract as make_card(): insert behind the column content.
+static func make_card_art(rect: Rect2) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.texture = load(CARD_FRAME) as Texture2D
+	tr.position = rect.position
+	tr.size = rect.size
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr

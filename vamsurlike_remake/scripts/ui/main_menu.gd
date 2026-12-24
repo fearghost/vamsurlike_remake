@@ -60,32 +60,39 @@ func _update_continue_button() -> void:
 func _apply_theme() -> void:
 	var bg := $Background as ColorRect
 	bg.color = UiTheme.BG_DEEP
+	# Night-cathedral backdrop art (moon, castle silhouette, fog, gothic arch).
+	var backdrop := UiTheme.make_backdrop(UiTheme.BG_MAIN_MENU)
+	add_child(backdrop)
+	move_child(backdrop, 1)
 	# Warm bloom behind the title + edge vignette; inserted right after the
-	# background so labels/buttons stay crisp and clicks pass through freely.
-	var glow := UiTheme.make_radial_overlay(UiTheme.GOLD_GLOW, Color(0, 0, 0, 0), Vector2(0.5, 0.26), 0.45)
+	# backdrop so labels/buttons stay crisp and clicks pass through freely.
+	var glow := UiTheme.make_radial_overlay(UiTheme.GOLD_GLOW, Color(0, 0, 0, 0), Vector2(0.5, 0.24), 0.45)
 	add_child(glow)
-	move_child(glow, 1)
+	move_child(glow, 2)
 	var vignette := UiTheme.make_radial_overlay(Color(0, 0, 0, 0), Color(0, 0, 0, 0.55), Vector2(0.5, 0.5), 0.72)
 	add_child(vignette)
-	move_child(vignette, 2)
-	UiTheme.style_title($TitleLabel, UiTheme.GOLD, 64)
+	move_child(vignette, 3)
+	# Ornate metallic title art replaces the plain label text (label node kept).
+	$TitleLabel.text = ""
+	var logo := UiTheme.make_centered_art(UiTheme.TITLE_LOGO, Vector2(640.0, 168.0), 620.0)
+	logo.name = "TitleArt"
+	add_child(logo)
 	_build_divider()
-	UiTheme.style_button(start_button)
-	UiTheme.style_button(continue_button)
-	UiTheme.style_button(exit_button)
+	UiTheme.style_button_ornate(start_button, UiTheme.BUTTON_FRAME)
+	UiTheme.style_button_ornate(continue_button, UiTheme.BUTTON_FRAME)
+	UiTheme.style_button_ornate(exit_button, UiTheme.BUTTON_FRAME)
 
 
-## Heraldic divider under the title: two thin gold lines flanking a small diamond.
+## Heraldic divider under the title: two thin gold lines flanking a sword emblem.
 func _build_divider() -> void:
-	var y := 252.0
-	for seg_x in [480.0, 652.0]:
+	var y := 268.0
+	for seg_x in [476.0, 664.0]:
 		var seg := ColorRect.new()
 		seg.color = UiTheme.GOLD_DIM
 		seg.position = Vector2(seg_x, y)
-		seg.size = Vector2(148.0, 2.0)
+		seg.size = Vector2(140.0, 2.0)
 		seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(seg)
-	var diamond := Polygon2D.new()
-	diamond.polygon = PackedVector2Array([Vector2(640.0, y - 5.0), Vector2(646.0, y + 1.0), Vector2(640.0, y + 7.0), Vector2(634.0, y + 1.0)])
-	diamond.color = UiTheme.GOLD
-	add_child(diamond)
+	var emblem := UiTheme.make_centered_art(UiTheme.EMBLEM_SWORD, Vector2(640.0, y + 2.0), 28.0)
+	emblem.name = "DividerEmblem"
+	add_child(emblem)
