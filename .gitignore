@@ -18,3 +18,6 @@ aaaaa.png
 # Local source images (portrait assets live in vamsurlike_remake/assets/sprites/)
 /BlackPrince.png
 /Racid.png
+
+# Local source art folder (project copies live in vamsurlike_remake/assets/sprites/)
+/Asset/

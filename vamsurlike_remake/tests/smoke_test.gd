@@ -681,6 +681,8 @@ func _test_pooled_projectile_released_from_tree() -> void:
 ## Regression for the bug where body_ref was captured via find_child() immediately
 ## after add_child() inside _ready() — deferred readiness made it null, so the
 ## appearance block skipped rebuild() forever and the player never mirrored.
+## Dot-spritesheet bodies (Iolin/Styner/Racid) mirror via AnimatedSprite2D.flip_h
+## instead of re-positioning a SwordArm group — both variants are asserted here.
 func _find_sword_arm(player: Node) -> Node2D:
 	var body := player.find_child("Body", true, false) as Node2D
 	if body == null:
@@ -692,6 +694,16 @@ func _wait_for_forward_pose(player: Node, facing: int, timeout_ms: int = 500) ->
 	var deadline := Time.get_ticks_msec() + timeout_ms
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
+		var body := player.find_child("Body", true, false) as Node2D
+		if body == null or not is_instance_valid(body):
+			continue
+		var anim_sprite: Variant = body.get("_anim_sprite")
+		var aspr := anim_sprite as AnimatedSprite2D
+		if aspr != null and is_instance_valid(aspr):
+			# rebuild() on a spritesheet figure just flips the sprite horizontally.
+			if aspr.flip_h == (facing < 0):
+				return true
+			continue
 		var arm := _find_sword_arm(player)
 		if arm != null and is_instance_valid(arm):
 			# Weapon rides on the leading side (position sign matches facing) and points forward —
@@ -717,14 +729,14 @@ func _test_player_facing_appearance() -> void:
 	# the old Body node is freed and replaced, so lookups must stay fresh).
 	player.set_input_direction(Vector2(-1, 0))
 	if await _wait_for_forward_pose(player, -1):
-		passes.append("player mirrors to LEFT on horizontal flip (SwordArm forward-held pose with rotation/position mirrored)")
+		passes.append("player mirrors to LEFT on horizontal flip (directional figure flipped — DotSprite flip_h or SwordArm pose matches movement)")
 	else:
 		failures.append("facing: player did NOT mirror to LEFT after left movement — Body never rebuilt or appearance block skipped")
 
 	# RIGHT movement must restore the right-facing appearance.
 	player.set_input_direction(Vector2(1, 0))
 	if await _wait_for_forward_pose(player, 1):
-		passes.append("player restores RIGHT appearance on flip back (SwordArm forward-held pose with rotation/position mirrored)")
+		passes.append("player restores RIGHT appearance on flip back (directional figure flipped — DotSprite flip_h or SwordArm pose matches movement)")
 	else:
 		failures.append("facing: player did NOT restore RIGHT appearance after flipping back")
 
@@ -807,18 +819,19 @@ func _test_spirit_skill_button() -> void:
 		failures.append("spirit button: rapid tap during active dash was swallowed — no queue flag set")
 
 
-# --- Phase 13: dot spritesheet rendering (Styner=black_prince / Racid) ---
+# --- Phase 13: dot spritesheet rendering (Styner=black_prince / Racid / Iolin=female_knight) ---
 #
-# The combat player is female_knight (procedural figure), and the character-select
-# previews for Styner/Racid early-return to splash-art portraits, so no other phase
-# ever exercises CharacterBody._build_spritesheet(). This phase builds a preview body
+# The combat player is female_knight, which now renders from its dot spritesheet
+# (Phase 10 exercises that path only implicitly via flip_h), and the character-select
+# previews for all three characters early-return to splash-art portraits, so nothing
+# else asserts the sheet actually loads. This phase builds a preview body
 # per dot-asset character with the same Node2D+set_script+setup pattern used by
 # player_controller/character_select, and asserts the AnimatedSprite2D actually gets
 # created (dot spritesheet loaded) instead of silently falling back to the procedural
 # Polygon2D figure.
 
 func _test_dot_spritesheet_render() -> void:
-	print("--- Phase 13: dot spritesheet render (Styner/Racid) ---")
+	print("--- Phase 13: dot spritesheet render (Styner/Racid/Iolin) ---")
 	var body_script := load("res://scripts/player/character_body.gd") as Script
 	if body_script == null:
 		failures.append("dot: character_body.gd failed to load")
@@ -826,7 +839,7 @@ func _test_dot_spritesheet_render() -> void:
 	var host := Node.new()
 	host.name = "DotSpriteProbe"
 	root.add_child(host)
-	for cid in ["male_knight", "racid"]:
+	for cid in ["female_knight", "male_knight", "racid"]:
 		var data = load("res://data/characters/%s.tres" % cid) as CharacterData
 		if data == null:
 			failures.append("dot[%s]: character .tres failed to load" % cid)
