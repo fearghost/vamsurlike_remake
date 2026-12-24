@@ -19,4 +19,3 @@ sword_blade_color = Color(0.95, 0.97, 1.00, 1)
 sword_guard_color = Color(0.78, 0.80, 0.88, 1)
 spritesheet_path = "res://assets/sprites/iolin/iolin_spritesheet.png"
 anim_json_path = "res://assets/sprites/iolin/iolin_anim.json"
-portrait_path = "res://assets/sprites/iolin/iolin_portrait_x4.png"

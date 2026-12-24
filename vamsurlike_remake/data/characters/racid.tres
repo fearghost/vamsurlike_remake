@@ -19,4 +19,3 @@ sword_blade_color = Color(0.30, 0.55, 1.00, 1)
 sword_guard_color = Color(0.78, 0.62, 0.28, 1)
 spritesheet_path = "res://assets/sprites/racid/racid_spritesheet.png"
 anim_json_path = "res://assets/sprites/racid/racid_anim.json"
-portrait_path = "res://assets/sprites/racid/racid_portrait_x4.png"

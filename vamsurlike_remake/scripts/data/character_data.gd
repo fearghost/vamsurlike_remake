@@ -26,4 +26,3 @@ extends Resource
 # Optional pixel-art spritesheet & animation metadata (e.g. black_prince, racid)
 @export var spritesheet_path: String = ""
 @export var anim_json_path: String = ""
-@export var portrait_path: String = ""
