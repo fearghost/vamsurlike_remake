@@ -864,7 +864,7 @@ func _test_dot_spritesheet_render() -> void:
 			printerr("[FAIL] dot[%s]: no AnimatedSprite2D built" % cid)
 			continue
 		var aspr: AnimatedSprite2D = anim_sprite as AnimatedSprite2D
-		var missing: Array[String] = ["idle", "walk", "attack", "hurt"]
+		var missing: Array[String] = ["idle", "walk", "attack", "hurt", "ultimate"]
 		var absent: Array[String] = []
 		if aspr.sprite_frames != null:
 			for a in missing:
@@ -874,8 +874,8 @@ func _test_dot_spritesheet_render() -> void:
 			failures.append("dot[%s]: sprite_frames missing animations %s" % [cid, str(absent)])
 			printerr("[FAIL] dot[%s]: missing animations %s" % [cid, str(absent)])
 		else:
-			passes.append("dot[%s]: dot spritesheet rendered (4 anims, texture_filter=%d)" % [cid, int(aspr.texture_filter)])
-			print("[PASS] dot[%s]: AnimatedSprite2D built (4 anims, filter=%d)" % [cid, int(aspr.texture_filter)])
+			passes.append("dot[%s]: dot spritesheet rendered (5 anims, texture_filter=%d)" % [cid, int(aspr.texture_filter)])
+			print("[PASS] dot[%s]: AnimatedSprite2D built (5 anims, filter=%d)" % [cid, int(aspr.texture_filter)])
 	await process_frame
 	host.queue_free()
 

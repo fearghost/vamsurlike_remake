@@ -1,23 +1,26 @@
 {
+  "format_version": 2,
+  "pipeline": "blender-5.0.1-cel-ortho-pixel",
   "name": "iolin",
   "source_artifact": "/home/fearorc/util/Blender/Iolin.png",
-  "frame_width": 40,
-  "frame_height": 40,
+  "blend_file": "iolin.blend",
+  "frame_width": 96,
+  "frame_height": 96,
   "columns": 6,
-  "rows": 4,
+  "rows": 5,
   "sheet": "iolin_spritesheet.png",
   "sheet_size": [
-    240,
-    160
+    576,
+    480
   ],
   "transparent": true,
   "outline_color": "#0d101c",
   "pivot": {
-    "x": 20,
-    "y": 38,
+    "x": 48,
+    "y": 90,
     "normalized": [
       0.5,
-      0.95
+      0.938
     ]
   },
   "animations": {
@@ -64,14 +67,32 @@
       ],
       "fps": 8,
       "loop": false
+    },
+    "ultimate": {
+      "row": 4,
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "fps": 10,
+      "loop": false,
+      "title": "Glacial Starburst"
     }
   },
   "portrait": {
     "file": "iolin_portrait.png",
     "size": [
-      32,
-      32
+      64,
+      64
     ],
-    "upscaled": "iolin_portrait_x4.png"
+    "upscaled": "iolin_portrait_x4.png",
+    "upscaled_size": [
+      256,
+      256
+    ]
   }
 }

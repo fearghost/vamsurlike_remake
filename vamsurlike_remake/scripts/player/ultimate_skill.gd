@@ -12,6 +12,10 @@ extends Node2D
 # freeze lifts and the game resumes. Radius and damage grow one tier per 10 player levels
 # (see PlayerStats.ultimate_radius / ultimate_damage).
 #
+# At the start of every sequence the character performs their dedicated "ultimate" action
+# from their sprite pack — the v2 packs add an "ultimate" animation row per character
+# (see CharacterBody.play_animation). The area effects below are still drawn with code:
+#
 # Sequences (all effects are drawn with code — no external assets):
 #   이올린  블리자드 스톰  : sword raised → big twinkling sparkles ripple out to the radius →
 #                            snap back inward → burst outward and explode → area damage.
@@ -67,6 +71,7 @@ func _ready() -> void:
 		_sword_arm = _find_sword_arm()
 		if _sword_arm != null:
 			_sword_arm_rest = _sword_arm.rotation
+		_play_ultimate_action()
 	match character_id:
 		"racid":
 			_play_racid()
@@ -539,6 +544,21 @@ func _make_ring(color: Color, width: float) -> Polygon2D:
 	ring.color = color
 	add_child(ring)
 	return ring
+
+
+## Play the character's dedicated ultimate action. The v2 sprite packs add an
+## "ultimate" animation row (6 frames, one-shot) per character; this fires it when
+## the sequence starts. The existing oneshot machinery in CharacterBody keeps it
+## playing over PlayerController's per-frame idle/walk calls and returns to idle
+## when it finishes. No-op for procedural-fallback bodies (no AnimatedSprite2D).
+func _play_ultimate_action() -> void:
+	if _player == null or not is_instance_valid(_player):
+		return
+	var body: Variant = _player.find_child("Body", true, false)
+	if body == null or not is_instance_valid(body):
+		return
+	if body.has_method("play_animation"):
+		body.play_animation("ultimate", true)
 
 
 func _find_sword_arm() -> Node2D:

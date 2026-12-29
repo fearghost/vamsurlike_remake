@@ -1,45 +1,98 @@
 {
+  "format_version": 2,
+  "pipeline": "blender-5.0.1-cel-ortho-pixel",
   "name": "racid",
-  "description": "Young knight with spiky purple hair, silver/gold armor, crimson cape and a glowing blue greatsword.",
-  "image": "racid_spritesheet.png",
-  "frame_width": 40,
-  "frame_height": 40,
+  "source_artifact": "/home/fearorc/util/Blender/Racid.png",
+  "blend_file": "racid.blend",
+  "frame_width": 96,
+  "frame_height": 96,
   "columns": 6,
-  "rows": 4,
-  "scale": 1,
+  "rows": 5,
+  "sheet": "racid_spritesheet.png",
+  "sheet_size": [
+    576,
+    480
+  ],
+  "transparent": true,
+  "outline_color": "#100c1a",
   "pivot": {
-    "x": 20,
-    "y": 38,
+    "x": 48,
+    "y": 90,
     "normalized": [
       0.5,
-      0.95
+      0.938
     ]
   },
-  "frames_dir": "frames",
   "animations": {
     "idle": {
       "row": 0,
-      "frames": 4,
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
       "fps": 6,
       "loop": true
     },
     "walk": {
       "row": 1,
-      "frames": 6,
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
       "fps": 10,
       "loop": true
     },
     "attack": {
       "row": 2,
-      "frames": 4,
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
       "fps": 8,
       "loop": false
     },
     "hurt": {
       "row": 3,
-      "frames": 2,
-      "fps": 6,
+      "frames": [
+        0,
+        1
+      ],
+      "fps": 8,
       "loop": false
+    },
+    "ultimate": {
+      "row": 4,
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "fps": 10,
+      "loop": false,
+      "title": "Sapphire Skybreaker"
     }
+  },
+  "portrait": {
+    "file": "racid_portrait.png",
+    "size": [
+      64,
+      64
+    ],
+    "upscaled": "racid_portrait_x4.png",
+    "upscaled_size": [
+      256,
+      256
+    ]
   }
 }

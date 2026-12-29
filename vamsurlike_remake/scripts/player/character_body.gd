@@ -14,7 +14,10 @@ var _facing := 1   # sticky movement direction the figure was built for (-1 left
 var _anim_sprite: AnimatedSprite2D = null
 var _base_anim: String = "idle"   # "idle" or "walk"
 var _oneshot_playing: bool = false
-const SPRITE_SCALE := Vector2(1.25, 1.25)
+# v2 sprite packs use 96px frames (v1 used 40px); 0.73 keeps the on-screen
+# character height at ~43-51px — the same footprint v1 had at 1.25 — so
+# gameplay scale (collision radius, enemy proportions) is unchanged.
+const SPRITE_SCALE := Vector2(0.73, 0.73)
 const SPRITE_FOOT_Y := 14.0
 
 
