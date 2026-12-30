@@ -81,6 +81,12 @@ func _apply_theme() -> void:
 	UiTheme.style_button_ornate(start_button, UiTheme.BUTTON_FRAME)
 	UiTheme.style_button_ornate(continue_button, UiTheme.BUTTON_FRAME)
 	UiTheme.style_button_ornate(exit_button, UiTheme.BUTTON_FRAME)
+	# The title logo, divider and emblem are add_child()'d AFTER the buttons, so in
+	# tree (paint) order they sit ON TOP of the buttons — the logo paints over
+	# Start/Continue/Exit whenever the artwork reaches them. Raise the interactive
+	# buttons above all decorative art so they stay visible and clickable.
+	for btn in [start_button, continue_button, exit_button]:
+		move_child(btn, get_child_count() - 1)
 
 
 ## Heraldic divider under the title: two thin gold lines flanking a sword emblem.

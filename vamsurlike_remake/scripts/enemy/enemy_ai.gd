@@ -108,16 +108,16 @@ func _build_into(body: Node2D, facing := 1) -> void:
 		# Boss — blood-red giant mechanical suit holding a red lance (custom drawing path)
 		_build_boss(body, facing)
 	else:
-		var base := Color(1.0, 0.3, 0.3)   # chase red (default) — used for the plume only
+		var base := Color(0.78, 0.24, 0.20)   # chase crimson (default) — plume only; cathedral CRIMSON
 		match current_pattern:
 			"ranged":
-				base = Color(0.8, 0.4, 0.8)  # purple for ranged
+				base = Color(0.42, 0.52, 0.72)  # muted steel-blue for ranged (was purple — off-palette)
 			"charge":
-				base = Color(0.8, 0.2, 0.2)  # dark red for charge
+				base = Color(0.63, 0.09, 0.14)  # deep crimson for charge (v2 #a01624)
 			"knight":
-				base = Color(0.75, 0.78, 0.85)  # steel gray for the shieldbearer
+				base = Color(0.71, 0.78, 0.86)  # pale steel for the shieldbearer (v2 #b6c6dc)
 			"mage":
-				base = Color(0.65, 0.35, 0.95)  # violet for the hexweaver
+				base = Color(0.42, 0.44, 0.82)  # arcane indigo for the hexweaver (was violet — harmonized to v2 blue family)
 
 		# Ground shadow — light from upper-left, so the shadow falls lower-right and peeks out below the base
 		var shadow := Polygon2D.new()
@@ -127,79 +127,85 @@ func _build_into(body: Node2D, facing := 1) -> void:
 		body.add_child(shadow)
 
 		if current_pattern == "mage":
-			# Hexweaver — hooded robed figure instead of the black soldier
+			# Hexweaver — hooded robed figure instead of the black soldier (indigo, harmonized from violet to the v2 blue family)
 			var robe := Polygon2D.new()
 			robe.polygon = PackedVector2Array([
 				Vector2(-11.0, 8.0), Vector2(11.0, 8.0), Vector2(7.5, -6.0),
 				Vector2(-7.5, -6.0),
 			])
-			robe.color = Color(0.24, 0.12, 0.36, 1)   # deep violet robe
+			robe.color = Color(0.16, 0.15, 0.38, 1)   # deep indigo robe
 			body.add_child(robe)
 			var chest := Polygon2D.new()
 			chest.polygon = _ellipse_polygon(9.0, 7.5)
-			chest.color = Color(0.32, 0.18, 0.46, 1)   # slightly lighter violet chest
+			chest.color = Color(0.21, 0.20, 0.44, 1)   # indigo chest
 			chest.position = Vector2(0, -3)
 			body.add_child(chest)
 			var hi := Polygon2D.new()
 			hi.polygon = _ellipse_polygon(4.5, 3.5)
-			hi.color = Color(0.48, 0.30, 0.62, 1)   # violet sheen
+			hi.color = Color(0.32, 0.33, 0.58, 1)   # muted indigo-steel sheen
 			hi.position = Vector2(-3.0, -6.5)
 			body.add_child(hi)
 			var hood := Polygon2D.new()
 			hood.polygon = _ellipse_polygon(6.0, 6.5)
-			hood.color = Color(0.20, 0.10, 0.30, 1)   # dark violet hood
+			hood.color = Color(0.13, 0.13, 0.32, 1)   # deep indigo hood
 			hood.position = Vector2(facing * 2.5, -13.5)
 			body.add_child(hood)
 			var face := Polygon2D.new()
 			face.polygon = _ellipse_polygon(3.0, 2.6)
-			face.color = Color(0.05, 0.03, 0.08, 1)   # shadowed face under the hood
+			face.color = Color(0.05, 0.05, 0.11, 1)   # near-black blue face shadow under the hood
 			face.position = Vector2(facing * 2.0, -13.0)
 			body.add_child(face)
 			var eye := Polygon2D.new()
 			eye.polygon = PackedVector2Array([Vector2(-1.6 + facing * 2.0, -13.4), Vector2(1.6 + facing * 2.0, -13.4), Vector2(0.8 + facing * 2.0, -12.3), Vector2(-0.8 + facing * 2.0, -12.3)])
-			eye.color = Color(0.85, 0.45, 1.00, 1)   # glowing violet eye slit
+			eye.color = Color(0.45, 0.60, 0.95, 1)   # glowing arcane-blue eye slit (was violet)
 			body.add_child(eye)
 		else:
 			# Boots — two small near-black feet peeking below the tunic
 			for side in [-1, 1]:
 				var leg := Polygon2D.new()
 				leg.polygon = _ellipse_polygon(3.5, 4.5)
-				leg.color = Color(0.08, 0.08, 0.10)   # near-black boots
+				leg.color = Color(0.06, 0.06, 0.11)   # blue-black boots (cathedral near-black)
 				leg.position = Vector2(side * 5.0, 6.0)
 				body.add_child(leg)
 
-			# Tunic — slightly flattened ellipse reads as viewed from above at an angle; black armor
+			# Tunic — slightly flattened ellipse reads as viewed from above at an angle; dark blue-slate armor
 			var circle := Polygon2D.new()
 			circle.polygon = _ellipse_polygon(13.0, 10.5)
 			if current_pattern == "knight":
-				circle.color = Color(0.36, 0.38, 0.44, 1)   # steel-gray armored body (shieldbearer)
+				circle.color = Color(0.38, 0.42, 0.50, 1)   # steel-gray armored body (shieldbearer) — BORDER_STEEL
 			else:
-				circle.color = Color(0.11, 0.12, 0.15, 1)   # black armor body
+				circle.color = Color(0.15, 0.18, 0.24, 1)   # dark blue-slate armor body (v2 #262d3e)
 			circle.position = Vector2(0, -3)
 			body.add_child(circle)
 
-			# Highlight — upper-left light source (subtle steel sheen on the black armor)
+			# Highlight — upper-left light source (subtle steel sheen on the dark armor)
 			var hi := Polygon2D.new()
 			hi.polygon = _ellipse_polygon(6.0, 4.5)
 			if current_pattern == "knight":
-				hi.color = Color(0.55, 0.58, 0.65, 1)   # bright steel sheen on the shieldbearer
+				hi.color = Color(0.71, 0.78, 0.86, 1)   # bright steel sheen on the shieldbearer (v2 #b6c6dc)
 			else:
-				hi.color = Color(0.30, 0.32, 0.38, 1)   # dark steel sheen
+				hi.color = Color(0.27, 0.31, 0.40, 1)   # blue-slate steel sheen (v2 #444e66)
 			hi.position = Vector2(-4.0, -7.0)
 			body.add_child(hi)
 
-			# Helmet — blackened iron circle with a small pattern-colored plume on top
+			# Helmet — dark iron circle with a gold circlet band and a pattern-colored plume on top
 			var helmet := Polygon2D.new()
 			helmet.polygon = _ellipse_polygon(6.5, 6.0)
 			if current_pattern == "knight":
-				helmet.color = Color(0.42, 0.44, 0.50, 1)   # steel helmet for the shieldbearer
+				helmet.color = Color(0.42, 0.46, 0.54, 1)   # steel helmet for the shieldbearer
 			else:
-				helmet.color = Color(0.16, 0.17, 0.20, 1)   # blackened iron helmet
+				helmet.color = Color(0.19, 0.22, 0.29, 1)   # dark blue-slate iron helmet
 			helmet.position = Vector2(facing * 2.5, -13.5)
 			body.add_child(helmet)
+			# Gold circlet at the helmet base — the cathedral/v2 signature warm-gold accent
+			var circlet := Polygon2D.new()
+			circlet.polygon = _ellipse_polygon(5.8, 1.4)
+			circlet.color = Color(0.85, 0.68, 0.32, 1)   # ui_theme GOLD
+			circlet.position = Vector2(facing * 2.5, -8.6)
+			body.add_child(circlet)
 			var helmet_hi := Polygon2D.new()
 			helmet_hi.polygon = _ellipse_polygon(3.0, 2.4)
-			helmet_hi.color = Color(0.55, 0.57, 0.63, 1)   # steel rim highlight
+			helmet_hi.color = Color(0.49, 0.55, 0.68, 1)   # steel rim highlight (v2 #7c92b2)
 			helmet_hi.position = Vector2(-1.8 + facing * 2.0, -15.5)
 			body.add_child(helmet_hi)
 			var plume := Polygon2D.new()
@@ -337,12 +343,12 @@ func _build_spear(body: Node2D, facing := 1) -> void:
 	shaft.polygon = PackedVector2Array([
 		Vector2(0, -1.4), Vector2(26, -1.4), Vector2(26, 1.4), Vector2(0, 1.4),
 	])
-	shaft.color = Color(0.45, 0.28, 0.15)   # brown shaft
+	shaft.color = Color(0.34, 0.22, 0.13)   # dark wood shaft
 	weapon.add_child(shaft)
 
 	var tip := Polygon2D.new()
 	tip.polygon = PackedVector2Array([Vector2(25, -3.4), Vector2(34, 0), Vector2(25, 3.4)])
-	tip.color = Color(0.88, 0.9, 0.93)       # steel tip
+	tip.color = Color(0.85, 0.88, 0.93)       # bright steel tip
 	weapon.add_child(tip)
 
 
@@ -362,7 +368,7 @@ func _build_bow(body: Node2D, facing := 1) -> void:
 	var bow := Line2D.new()
 	bow.points = bow_pts
 	bow.width = 3.0
-	bow.default_color = Color(0.45, 0.28, 0.15)   # brown bow
+	bow.default_color = Color(0.34, 0.22, 0.13)   # dark wood bow
 	weapon.add_child(bow)
 
 	var string := Line2D.new()
@@ -533,7 +539,7 @@ func _check_contact_damage() -> void:
 
 
 func _build_staff(body: Node2D, facing := 1) -> void:
-	# Hexweaver staff — a dark rod with a glowing violet orb on top (ranged mage).
+	# Hexweaver staff — a dark rod with a glowing arcane-blue orb on top (ranged mage).
 	var weapon := Node2D.new()
 	weapon.position = Vector2(facing * 11, -6)
 	body.add_child(weapon)
@@ -541,17 +547,17 @@ func _build_staff(body: Node2D, facing := 1) -> void:
 	var shaft := Line2D.new()
 	shaft.points = PackedVector2Array([Vector2(0, 10), Vector2(0, -14)])
 	shaft.width = 3.5
-	shaft.default_color = Color(0.22, 0.13, 0.30)   # dark violet rod
+	shaft.default_color = Color(0.16, 0.15, 0.38)   # deep indigo rod (harmonized from violet)
 	weapon.add_child(shaft)
 
 	var orb := Polygon2D.new()
 	orb.polygon = _ellipse_polygon(4.5, 4.5)
-	orb.color = Color(0.85, 0.45, 1.00, 1)   # glowing violet orb
+	orb.color = Color(0.45, 0.60, 0.95, 1)   # glowing arcane-blue orb (was violet)
 	orb.position = Vector2(0, -16)
 	weapon.add_child(orb)
 	var glow := Polygon2D.new()
 	glow.polygon = _ellipse_polygon(7.5, 7.5)
-	glow.color = Color(0.55, 0.25, 0.85, 0.35)   # soft violet glow halo
+	glow.color = Color(0.30, 0.40, 0.85, 0.35)   # soft blue glow halo (was violet)
 	glow.position = Vector2(0, -16)
 	weapon.add_child(glow)
 	# Orb drawn last so it sits on top of its own halo
@@ -567,11 +573,11 @@ func _build_shield_sword(body: Node2D, facing := 1) -> void:
 	# Sword — steel blade with dark guard and pommel, angled slightly forward
 	var blade := Polygon2D.new()
 	blade.polygon = PackedVector2Array([Vector2(-1.8, -12), Vector2(1.8, -12), Vector2(0.9, 4), Vector2(-0.9, 4)])
-	blade.color = Color(0.78, 0.80, 0.86, 1)   # steel blade
+	blade.color = Color(0.80, 0.85, 0.92, 1)   # bright steel blade
 	weapon.add_child(blade)
 	var guard := Polygon2D.new()
 	guard.polygon = PackedVector2Array([Vector2(-4.5, 3.5), Vector2(4.5, 3.5), Vector2(3.0, 6.5), Vector2(-3.0, 6.5)])
-	guard.color = Color(0.30, 0.24, 0.18, 1)   # dark wood/bronze guard
+	guard.color = Color(0.32, 0.25, 0.17, 1)   # dark wood guard
 	weapon.add_child(guard)
 	var grip := Line2D.new()
 	grip.points = PackedVector2Array([Vector2(0, 6.5), Vector2(0, 11)])
@@ -584,15 +590,15 @@ func _build_shield_sword(body: Node2D, facing := 1) -> void:
 	body.add_child(shield)
 	var rim := Polygon2D.new()
 	rim.polygon = _ellipse_polygon(8.5, 9.0)
-	rim.color = Color(0.24, 0.25, 0.30, 1)   # dark steel rim
+	rim.color = Color(0.26, 0.30, 0.38, 1)   # blue-slate steel rim
 	shield.add_child(rim)
 	var face := Polygon2D.new()
 	face.polygon = _ellipse_polygon(6.5, 7.0)
-	face.color = Color(0.48, 0.50, 0.56, 1)   # steel shield face
+	face.color = Color(0.49, 0.55, 0.68, 1)   # steel shield face (v2 #7c92b2)
 	shield.add_child(face)
 	var boss := Polygon2D.new()
 	boss.polygon = _ellipse_polygon(2.6, 2.8)
-	boss.color = Color(0.70, 0.72, 0.78, 1)   # bright steel center stud
+	boss.color = Color(0.85, 0.68, 0.32, 1)   # gold center stud — cathedral/v2 signature accent
 	shield.add_child(boss)
 
 
@@ -680,7 +686,7 @@ func _build_boss(body: Node2D, facing := 1) -> void:
 		var rx := lerpf(-6.0, 6.0, float(i) / 4.0)
 		var rivet := Polygon2D.new()
 		rivet.polygon = _ellipse_polygon(1.25, 1.25)
-		rivet.color = Color(0.85, 0.55, 0.20, 1)   # brass rivets along the band rim
+		rivet.color = Color(0.85, 0.68, 0.32, 1)   # gold rivets along the band rim (cathedral accent)
 		rivet.position = Vector2(rx, -0.6)
 		body.add_child(rivet)
 
